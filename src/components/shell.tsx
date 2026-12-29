@@ -2,8 +2,8 @@
 
 import clsx from "clsx";
 import {
-  Activity, ChevronDown, CircleHelp, LayoutDashboard, LogOut,
-  Menu, Ruler, Shirt, Store, Table2, Users, X, Layers,
+  Bell, Bookmark, ChevronDown, ClipboardList, FileSpreadsheet, LayoutDashboard, LogOut,
+  Menu, Package, Ruler, ShoppingBag, Store, Table2, Users, X, Layers,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,12 +18,23 @@ const userNav: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
   { href: "/profiles", label: "My profiles", icon: Users },
   { href: "/recommend", label: "Find my size", icon: Ruler },
+  { href: "/products", label: "Discover products", icon: ShoppingBag },
+  { href: "/wishlist", label: "Wishlist", icon: Bookmark },
+  { href: "/purchases", label: "Purchase reports", icon: ClipboardList },
+  { href: "/notifications", label: "Notifications", icon: Bell },
+  { href: "/my-products", label: "My products", icon: Package },
 ];
 const adminNav: NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/admin/products/review", label: "Product review", icon: Package },
   { href: "/admin/brands", label: "Brands", icon: Store },
   { href: "/admin/categories", label: "Categories", icon: Layers },
   { href: "/admin/size-charts", label: "Size charts", icon: Table2 },
+  { href: "/admin/size-charts/import", label: "Import chart CSV", icon: FileSpreadsheet },
+  { href: "/admin/users", label: "User access", icon: Users },
+  { href: "/admin/audit", label: "Audit log", icon: ClipboardList },
+  { href: "/products", label: "Discover products", icon: ShoppingBag },
+  { href: "/notifications", label: "Notifications", icon: Bell },
 ];
 
 export function Shell({ user, children }: { user: User; children: React.ReactNode }) {
@@ -69,15 +80,6 @@ export function Shell({ user, children }: { user: User; children: React.ReactNod
         <nav className="flex-1 space-y-1 px-4" aria-label="Main navigation">
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">{isAdmin ? "Workspace" : "Your space"}</p>
           {nav.map((item) => navLink(item))}
-          {isAdmin && <>
-            <p className="mb-2 mt-8 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Account</p>
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400"><Activity className="h-[18px] w-[18px]"/> Catalogue activity</div>
-          </>}
-          {!isAdmin && <>
-            <p className="mb-2 mt-8 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Discover</p>
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400"><Shirt className="h-[18px] w-[18px]"/> Wardrobe <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[9px]">Soon</span></div>
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-400"><CircleHelp className="h-[18px] w-[18px]"/> Fit guide</div>
-          </>}
         </nav>
 
         <div className="m-4 rounded-2xl border border-white/10 bg-white/[.06] p-3">

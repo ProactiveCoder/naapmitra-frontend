@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CheckCircle2, CircleUserRound, Clock3, Ruler, Sparkles, Users, WandSparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CheckCircle2, CircleUserRound, Clock3, Ruler, ShoppingBag, Sparkles, Users, WandSparkles } from "lucide-react";
 import { useState } from "react";
 import { ProfileFormModal } from "@/components/profile-form";
 import { Badge, Button, Card, EmptyState, ErrorNote, Spinner } from "@/components/ui";
@@ -12,6 +12,7 @@ const quickLinks = [
   { title: "My measurements", description: "Keep your measurements accurate and up to date.", href: "/profiles", icon: Ruler, tag: "Personal profile" },
   { title: "Manage profiles", description: "Create profiles for yourself and your family.", href: "/profiles", icon: Users, tag: "Multiple profiles" },
   { title: "Find my size", description: "Get a size recommendation from verified charts.", href: "/recommend", icon: Sparkles, tag: "Smart recommendation" },
+  { title: "Discover products", description: "Browse products, compare sizes, and save your favourites.", href: "/products", icon: ShoppingBag, tag: "Product catalogue" },
 ];
 
 export default function DashboardPage() {
@@ -43,7 +44,7 @@ export default function DashboardPage() {
 
       <section>
         <div className="mb-4 flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-amber-700">Your toolkit</p><h2 className="mt-1 font-display text-2xl font-semibold text-slate-900">Everything for a better fit</h2></div><Link href="/profiles" className="hidden items-center gap-1 text-sm font-semibold text-slate-600 hover:text-slate-950 sm:inline-flex">View profiles <ArrowUpRight className="h-4 w-4"/></Link></div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {quickLinks.map((item, index) => <Link key={item.title} href={item.href} className="group"><Card className="h-full rounded-2xl p-5 transition duration-200 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg hover:shadow-slate-200/60"><div className="flex items-start justify-between"><div className={`grid h-12 w-12 place-items-center rounded-2xl ${index === 2 ? "bg-[#202a35] text-amber-200" : "bg-[#f5f0e6] text-amber-800"}`}><item.icon className="h-5 w-5"/></div><ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-amber-700"/></div><p className="mt-5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">{item.tag}</p><h3 className="mt-1 font-display text-lg font-semibold text-slate-900">{item.title}</h3><p className="mt-2 text-sm leading-6 text-slate-500">{item.description}</p></Card></Link>)}
         </div>
       </section>

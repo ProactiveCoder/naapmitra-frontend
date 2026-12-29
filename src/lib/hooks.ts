@@ -5,7 +5,9 @@ import { api } from "./api";
 import type {
   Brand, BrandInput, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
   Measurement, MeasurementValues, Profile, ProfileInput, RecommendationResponse,
-  SizeChart, SizeChartCreate, User,
+  SizeChart, SizeChartCreate, User, Product, ProductInput, WishlistItem,
+  ProductRecommendation, PurchaseReport, FitFeedback, FitRating, FeedbackOverview,
+  AppNotification, Role, ProductUpdate, FitVersionSummary,
 } from "./types";
 
 const MAX = 200; // backend page-size ceiling
@@ -179,4 +181,217 @@ export const useRecommendation = (params: RecommendParams | null) =>
     enabled: params !== null,
     retry: false,
     queryFn: () => api<RecommendationResponse>("/recommend", { query: { ...params } }),
+  });
+
+// ---------- Products, moderation, and customer outcomes ----------
+export interface ProductFilters {
+  q?: string;
+  brand_id?: number;
+  category_id?: number;
+  status?: string;
+}
+
+export const useProducts = (filters: ProductFilters = {}) =>
+  useQuery({
+    queryKey: ["products", filters],
+    queryFn: () => api<Product[]>("/products", { query: { ...filters, limit: MAX } }),
+  });
+
+export const useProduct = (id: number) =>
+  useQuery({
+    queryKey: ["product", id],
+    enabled: Number.isSafeInteger(id) && id > 0,
+    queryFn: () => api<Product>(`/products/${id}`),
+  });
+
+export const useMyProducts = () =>
+  useQuery({ queryKey: ["products", "mine"], queryFn: () => api<Product[]>("/products/mine") });
+
+export function useSaveProduct(id?: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: ProductInput | ProductUpdate) =>
+      id
+        ? api<Product>(`/products/${id}`, { method: "PATCH", body: data })
+        : api<Product>("/products", { method: "POST", body: data }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product", id] });
+    },
+  });
+}
+
+export function useDeleteProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/products/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
+
+export function useReviewProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status, review_note }: { id: number; status: "published" | "rejected"; review_note?: string }) =>
+      api<Product>(`/products/${id}/review`, { method: "PATCH", body: { status, review_note } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
+
+export const useWishlist = (profileId?: number) =>
+  useQuery({
+    queryKey: ["wishlist", profileId],
+    queryFn: () => api<WishlistItem[]>("/wishlist", { query: { profile_id: profileId, limit: MAX } }),
+  });
+
+export function useSaveWishlist() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, profileId }: { productId: number; profileId: number }) =>
+      api<WishlistItem>(`/products/${productId}/wishlist`, { method: "POST", body: { profile_id: profileId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["wishlist"] }),
+  });
+}
+
+export function useRemoveWishlist() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/wishlist/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["wishlist"] }),
+  });
+}
+
+export function useTrackedRecommendation(productId: number) {
+  return useMutation({
+    mutationFn: ({ profileId, fitLabel }: { profileId: number; fitLabel?: string }) =>
+      api<ProductRecommendation>(`/recommend/products/${productId}`, {
+        method: "POST",
+        body: { profile_id: profileId, fit_label: fitLabel },
+      }),
+  });
+}
+
+export const usePurchaseReports = (profileId?: number) =>
+  useQuery({
+    queryKey: ["purchase-reports", profileId],
+    queryFn: () => api<PurchaseReport[]>("/purchase-reports/mine", { query: { profile_id: profileId, limit: MAX } }),
+  });
+
+export function useCreatePurchaseReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, profileId, purchasedSize, purchaseDate, quantity }: {
+      productId: number; profileId: number; purchasedSize: string; purchaseDate?: string; quantity: number;
+    }) => api<PurchaseReport>(`/products/${productId}/purchase-reports`, {
+      method: "POST",
+      body: { profile_id: profileId, purchased_size: purchasedSize, purchase_date: purchaseDate || null, quantity },
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase-reports"] }),
+  });
+}
+
+export function useDeletePurchaseReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/purchase-reports/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase-reports"] }),
+  });
+}
+
+export const useMyFeedback = (productId: number, profileId?: number) =>
+  useQuery({
+    queryKey: ["feedback", productId, profileId],
+    enabled: profileId !== undefined,
+    queryFn: () => api<FitFeedback | null>(`/products/${productId}/feedback/mine`, { query: { profile_id: profileId } }),
+  });
+
+export const useFeedbackOverview = (productId: number) =>
+  useQuery({
+    queryKey: ["feedback-overview", productId],
+    queryFn: () => api<FeedbackOverview>(`/products/${productId}/feedback/overview`),
+  });
+
+export const useFitVersionSummary = (productId: number) =>
+  useQuery({
+    queryKey: ["fit-version-summary", productId],
+    enabled: Number.isSafeInteger(productId) && productId > 0,
+    queryFn: () =>
+      api<FitVersionSummary>(`/products/${productId}/feedback/version-summary`),
+  });
+
+export function useSaveFeedback(productId: number, feedbackId?: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      profile_id?: number; purchased_size?: string; recommended_size?: string | null;
+      recommendation_event_id?: number | null; purchase_report_id?: number | null;
+      fit?: FitRating; comment?: string | null;
+    }) => feedbackId
+      ? api<FitFeedback>(`/products/${productId}/feedback/${feedbackId}`, { method: "PATCH", body: data })
+      : api<FitFeedback>(`/products/${productId}/feedback`, { method: "POST", body: data }),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ["feedback", productId, variables.profile_id] });
+      qc.invalidateQueries({ queryKey: ["feedback-overview", productId] });
+      qc.invalidateQueries({ queryKey: ["fit-version-summary", productId] });
+    },
+  });
+}
+
+export const useNotifications = () =>
+  useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => api<AppNotification[]>("/notifications", { query: { limit: MAX } }),
+  });
+
+export function useNotificationActions() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
+  return {
+    markRead: useMutation({
+      mutationFn: (id: number) => api<AppNotification>(`/notifications/${id}/read`, { method: "POST" }),
+      onSuccess: refresh,
+    }),
+    markAllRead: useMutation({
+      mutationFn: () => api<{ updated_count: number }>("/notifications/read-all", { method: "POST" }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api(`/notifications/${id}`, { method: "DELETE" }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export const useAdminUsers = (role?: Role) =>
+  useQuery({
+    queryKey: ["admin-users", role],
+    queryFn: () => api<User[]>("/auth/users", { query: { role, limit: MAX } }),
+  });
+
+export function useAssignUserRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: number; role: "user" | "merchant" }) =>
+      api<User>(`/auth/users/${userId}/role`, { method: "PATCH", body: { role } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export interface AuditEvent {
+  id: number;
+  actor_user_id: number | null;
+  action: string;
+  entity_type: string;
+  entity_id: number | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export const useAuditEvents = () =>
+  useQuery({
+    queryKey: ["audit-events"],
+    queryFn: () => api<AuditEvent[]>("/admin/audit-events", { query: { limit: MAX } }),
   });

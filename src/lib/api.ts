@@ -54,10 +54,11 @@ function toUrl(path: string, query?: Query) {
 }
 
 async function send(path: string, { method = "GET", body, query }: Options) {
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   return fetch(toUrl(path, query), {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: body !== undefined && !isFormData ? { "Content-Type": "application/json" } : undefined,
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 }
 

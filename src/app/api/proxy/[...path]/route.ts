@@ -28,7 +28,7 @@ async function handler(req: NextRequest, ctx: Ctx) {
   try {
     const upstream = await fetch(
       `${BACKEND_URL}${API_PREFIX}/${joined}${req.nextUrl.search}`,
-      { method: req.method, headers, body: hasBody ? await req.text() : undefined, cache: "no-store" },
+      { method: req.method, headers, body: hasBody ? await req.arrayBuffer() : undefined, cache: "no-store" },
     );
     if (upstream.status === 204) return new NextResponse(null, { status: 204 });
     return new NextResponse(await upstream.text(), {

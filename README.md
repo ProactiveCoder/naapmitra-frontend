@@ -1,8 +1,10 @@
 # Naapmitra web
 
 Next.js 15 (App Router, TypeScript, Tailwind) frontend for the Naapmitra FastAPI backend.
-One app, two roles: **users** manage profiles and measurements and ask for size recommendations;
-**admins** also manage brands, categories and size charts (draft → verified).
+One app for **users**, **merchants**, and **admins**. Customers manage profiles and measurements,
+discover products, request tracked size recommendations, save wishlists, and submit self-reported
+purchase and fit feedback. Merchants manage their product submissions. Admins maintain the catalog,
+review product submissions, assign merchant access, and inspect audit events.
 
 ## Run it
 
@@ -57,8 +59,9 @@ src/
     api/auth/*                  login, register, refresh, logout, session
     api/proxy/[...path]         authenticated pass-through to FastAPI
     (auth)/login, register
-    (app)/dashboard, profiles, profiles/[id], recommend
-    (app)/admin/                overview, brands, categories, size-charts, size-charts/new, size-charts/[id]
+    (app)/products              product discovery and fit/purchase/feedback workflows
+    (app)/wishlist, purchases, notifications, my-products/[id]/fit-summary
+    (app)/admin/                catalog, CSV chart import, moderation, user access, audit log
   components/                   ui kit, shell, range-bar, chart-rows-editor, profile-form
 ```
 
@@ -67,3 +70,6 @@ src/
 - Lists request `limit=200` (the backend maximum). Add pagination if a catalogue outgrows that.
 - Size charts can only use the measurements allowed for their category kind; the editor mirrors the backend rule.
 - Editing a chart's sizes may return it to draft on the backend; the UI shows whatever status the API returns.
+- Purchase reports and fit-feedback aggregates are explicitly labeled self-reported, not verified orders or returns.
+- Product recommendations use the tracked POST endpoint so fit feedback can reference the returned recommendation event.
+- Merchants can view fit outcomes grouped by recommendation-engine and size-chart revisions; purchase review does not verify fit ratings.

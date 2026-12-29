@@ -1,6 +1,6 @@
 // Mirrors the Pydantic schemas of the FastAPI backend.
 
-export type Role = "admin" | "user";
+export type Role = "admin" | "merchant" | "user";
 export type Gender = "male" | "female" | "other";
 export type ChartGender = "male" | "female" | "unisex";
 export type FitPref = "slim" | "regular" | "relaxed";
@@ -80,6 +80,7 @@ export interface SizeChart {
   category: { id: number; name: string; slug: string; kind: CategoryKind };
   gender: ChartGender;
   fit_label: string;
+  revision: number;
   notes: string | null;
   source: ChartSource;
   status: ChartStatus;
@@ -108,6 +109,7 @@ export interface DimensionDetail {
 }
 export interface ChartRecommendation {
   chart_id: number;
+  chart_revision: number;
   gender: string;
   fit_label: string;
   recommended_size: string;
@@ -124,4 +126,137 @@ export interface RecommendationResponse {
   category: { id: number; name: string; slug: string; kind: string };
   fit_preference: string;
   results: ChartRecommendation[];
+}
+
+export interface ProductVariant {
+  id: number;
+  size_label: string;
+  sku: string | null;
+  is_available: boolean;
+  sort_order: number;
+}
+
+export type ProductStatus = "pending_review" | "published" | "rejected";
+export interface Product {
+  id: number;
+  owner_user_id: number | null;
+  brand: Pick<Brand, "id" | "name" | "slug">;
+  category: Pick<Category, "id" | "name" | "slug" | "kind">;
+  size_chart_id: number | null;
+  name: string;
+  description: string | null;
+  product_url: string | null;
+  image_url: string | null;
+  status: ProductStatus;
+  review_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  variants: ProductVariant[];
+}
+export interface ProductInput {
+  brand_id: number;
+  category_id: number;
+  size_chart_id?: number | null;
+  name: string;
+  description?: string | null;
+  product_url?: string | null;
+  image_url?: string | null;
+  variants: Array<{
+    size_label: string;
+    sku?: string | null;
+    is_available?: boolean;
+    sort_order?: number;
+  }>;
+}
+export interface ProductUpdate {
+  name?: string;
+  description?: string | null;
+  product_url?: string | null;
+  image_url?: string | null;
+  variants?: ProductInput["variants"];
+}
+export interface ProductRecommendation extends RecommendationResponse {
+  product_id: number;
+  available_sizes: string[];
+  recommendation_event_id: number | null;
+}
+export interface WishlistItem {
+  id: number;
+  profile_id: number;
+  product_id: number;
+  product: Product;
+  created_at: string;
+}
+export interface PurchaseReport {
+  id: number;
+  profile_id: number;
+  product_id: number;
+  purchased_size: string;
+  purchase_date: string;
+  quantity: number;
+  verification_status: "self_reported";
+  created_at: string;
+}
+export type FitRating = "too_small" | "about_right" | "too_large";
+export interface FitFeedback {
+  id: number;
+  profile_id: number;
+  product_id: number;
+  purchased_size: string;
+  recommended_size: string | null;
+  recommendation_event_id: number | null;
+  purchase_report_id: number | null;
+  fit: FitRating;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface FeedbackOverview {
+  product_id: number;
+  feedback_count: number;
+  too_small_count: number;
+  about_right_count: number;
+  too_large_count: number;
+  too_small_percentage: number;
+  about_right_percentage: number;
+  too_large_percentage: number;
+}
+export interface FitChartRevision {
+  chart_id: number;
+  revision: number | null;
+  fit_label: string;
+}
+export interface FitVersionEvidence {
+  evidence_source: "self_reported" | "admin_verified_purchase";
+  feedback_count: number;
+  too_small_count: number;
+  about_right_count: number;
+  too_large_count: number;
+  about_right_percentage: number | null;
+  recommended_size_feedback_count: number;
+  recommended_size_purchased_count: number;
+  recommended_size_purchase_match_percentage: number | null;
+}
+export interface FitVersionOutcome {
+  engine_version: string;
+  chart_revisions: FitChartRevision[];
+  recommendation_event_count: number;
+  feedback_count: number;
+  evidence_breakdown: FitVersionEvidence[];
+}
+export interface FitVersionSummary {
+  product_id: number;
+  unattributed_feedback_count: number;
+  outcomes: FitVersionOutcome[];
+}
+export interface AppNotification {
+  id: number;
+  notification_type: string;
+  title: string;
+  message: string;
+  resource_type: string | null;
+  resource_id: number | null;
+  read_at: string | null;
+  created_at: string;
 }
