@@ -206,6 +206,7 @@ export interface FitFeedback {
   purchased_size: string;
   recommended_size: string | null;
   recommendation_event_id: number | null;
+  recommendation_chart_id: number | null;
   purchase_report_id: number | null;
   fit: FitRating;
   comment: string | null;

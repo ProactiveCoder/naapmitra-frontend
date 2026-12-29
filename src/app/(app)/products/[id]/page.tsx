@@ -30,6 +30,7 @@ export default function ProductDetailPage() {
   const [recommendation, setRecommendation] = useState<ProductRecommendation | null>(null);
   const [purchasedSize, setPurchasedSize] = useState("");
   const [fit, setFit] = useState<FitRating>("about_right");
+  const [selectedChartId, setSelectedChartId] = useState<number | null>(null);
   const [comment, setComment] = useState("");
   const [purchaseDate, setPurchaseDate] = useState("");
   const [purchaseReportId, setPurchaseReportId] = useState<number | null>(null);
@@ -48,11 +49,19 @@ export default function ProductDetailPage() {
   const item = product.data;
   const profileOptions = profiles.data ?? [];
   const feedbackRecord = feedback.data;
+  const selectedRecommendation = recommendation?.results.find(
+    (result) => result.chart_id === selectedChartId,
+  );
 
   async function handleRecommendation() {
+    setRecommendation(null);
+    setSelectedChartId(null);
     try {
       const result = await recommend.mutateAsync({ profileId: selectedProfile });
       setRecommendation(result);
+      if (result.results.length === 1) {
+        setSelectedChartId(result.results[0].chart_id);
+      }
       toast("Recommendation ready. You can include it with your fit feedback.");
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not calculate a recommendation.", "error");
@@ -82,12 +91,24 @@ export default function ProductDetailPage() {
 
   async function handleFeedback(e: React.FormEvent) {
     e.preventDefault();
+    const eventId = recommendation
+      ? selectedRecommendation
+        ? recommendation.recommendation_event_id
+        : null
+      : feedbackRecord?.recommendation_event_id ?? null;
+    const recommendedSize = recommendation
+      ? selectedRecommendation?.recommended_size ?? null
+      : feedbackRecord?.recommended_size ?? null;
+    const chartId = recommendation
+      ? selectedRecommendation?.chart_id ?? null
+      : feedbackRecord?.recommendation_chart_id ?? null;
     try {
       await saveFeedback.mutateAsync({
         profile_id: selectedProfile,
         purchased_size: purchasedSize || feedbackRecord?.purchased_size || "",
-        recommended_size: recommendation?.results[0]?.recommended_size ?? feedbackRecord?.recommended_size ?? null,
-        recommendation_event_id: recommendation?.recommendation_event_id ?? feedbackRecord?.recommendation_event_id ?? null,
+        recommended_size: recommendedSize,
+        recommendation_event_id: eventId,
+        recommendation_chart_id: eventId === null ? null : chartId,
         purchase_report_id: purchaseReportId ?? feedbackRecord?.purchase_report_id ?? null,
         fit,
         comment: comment || null,
@@ -120,7 +141,7 @@ export default function ProductDetailPage() {
             <div><h2 className="font-display text-xl font-semibold">Your fit</h2><p className="mt-1 text-sm text-slate-500">Recommendations use your saved profile measurements.</p></div>
             {profileOptions.length > 0 ? <>
               <Field label="Profile">
-                <Select value={selectedProfile || ""} onChange={(e) => { setProfileId(e.target.value); setRecommendation(null); setPurchaseReportId(null); setPurchasedSize(""); }}>
+                <Select value={selectedProfile || ""} onChange={(e) => { setProfileId(e.target.value); setRecommendation(null); setSelectedChartId(null); setPurchaseReportId(null); setPurchasedSize(""); }}>
                   {profileOptions.map((profile) => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
                 </Select>
               </Field>
@@ -131,7 +152,29 @@ export default function ProductDetailPage() {
               {recommend.error && <ErrorNote error={recommend.error} />}
               {recommendation && <div className="space-y-3 rounded-xl bg-[#f7f5f0] p-4">
                 <p className="text-xs text-slate-500">Tracked recommendation · event {recommendation.recommendation_event_id ?? "not recorded"}</p>
-                {recommendation.results.length ? recommendation.results.map((result) => <div key={result.chart_id}><p className="text-sm text-slate-600">{cap(result.fit_label)} fit · {cap(result.confidence_label)} confidence</p><p className="font-display text-3xl font-bold">{result.recommended_size}</p><p className="text-sm text-slate-600">{result.summary}</p></div>) : <p className="text-sm">No matching verified chart was found.</p>}
+                {recommendation.results.length ? (
+                  <fieldset className="space-y-3">
+                    <legend className="text-sm font-medium">Choose the result that matches the fit you used</legend>
+                    {recommendation.results.map((result) => (
+                      <label key={result.chart_id} className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 bg-white p-3">
+                        <input
+                          type="radio"
+                          name={`recommendation-chart-${recommendation.recommendation_event_id}`}
+                          checked={selectedChartId === result.chart_id}
+                          onChange={() => setSelectedChartId(result.chart_id)}
+                          className="mt-1 accent-amber-700"
+                        />
+                        <span>
+                          <span className="block text-sm text-slate-600">
+                            {cap(result.fit_label)} fit · {cap(result.confidence_label)} confidence
+                          </span>
+                          <span className="block font-display text-2xl font-bold">{result.recommended_size}</span>
+                          <span className="block text-sm text-slate-600">{result.summary}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : <p className="text-sm">No matching verified chart was found.</p>}
                 {recommendation.results[0]?.missing_measurements.length ? <p className="text-xs text-slate-500">Missing measurements: {recommendation.results[0].missing_measurements.join(", ")}</p> : null}
               </div>}
             </> : <EmptyState title="Create a profile first" body="Add your measurements before requesting a fit recommendation." action={<Link href="/profiles"><Button>Set up profile</Button></Link>} />}
@@ -153,7 +196,7 @@ export default function ProductDetailPage() {
               <Field label="Purchased size"><Select required value={purchasedSize || feedbackRecord?.purchased_size || ""} onChange={(e) => choosePurchasedSize(e.target.value)}><option value="">Choose size</option>{item.variants.map((variant) => <option key={variant.id} value={variant.size_label}>{variant.size_label}</option>)}</Select></Field>
               <Field label="How did it fit?"><Select value={fit} onChange={(e) => setFit(e.target.value as FitRating)}><option value="about_right">About right</option><option value="too_small">Too small</option><option value="too_large">Too large</option></Select></Field>
               <Field label="Comment (optional)"><Textarea maxLength={1000} value={comment || feedbackRecord?.comment || ""} onChange={(e) => setComment(e.target.value)} placeholder="Share any helpful fit details" /></Field>
-              <Button type="submit" loading={saveFeedback.isPending} disabled={!selectedProfile || feedback.isLoading}>{feedbackRecord ? "Update feedback" : "Send feedback"}</Button>
+              <Button type="submit" loading={saveFeedback.isPending} disabled={!selectedProfile || feedback.isLoading || Boolean(recommendation?.results.length && !selectedRecommendation)}>{feedbackRecord ? "Update feedback" : "Send feedback"}</Button>
               {feedbackRecord?.recommendation_event_id && <p className="text-xs text-slate-500">Linked to recommendation event {feedbackRecord.recommendation_event_id}.</p>}
               {saveFeedback.error && <ErrorNote error={saveFeedback.error} />}
             </form>}

@@ -138,12 +138,13 @@ export default function MerchantFitSummaryPage() {
       <Card className="p-4 text-sm text-slate-600 sm:p-5">
         Purchase review only indicates that an admin reviewed the purchase reference.
         Fit ratings remain customer-reported; sample counts are shown so you can judge
-        how much evidence each version has.
+        how much evidence each version has. Unattributed feedback has no linked
+        recommendation or could not be matched to one chart result.
       </Card>
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Fit outcome totals">
         {[
-          ["Tracked recommendations", recommendationCount],
+          ["Chart-specific recommendations", recommendationCount],
           ["Linked feedback", feedbackCount],
           ["Unattributed feedback", summary.data?.unattributed_feedback_count ?? 0],
         ].map(([label, count]) => (
@@ -191,7 +192,7 @@ export default function MerchantFitSummaryPage() {
                   <p className="font-display text-2xl font-semibold">
                     {outcome.recommendation_event_count}
                   </p>
-                  <p className="text-xs text-slate-500">recommendation events</p>
+                  <p className="text-xs text-slate-500">events returning this chart result</p>
                   <p className="mt-1 text-xs text-slate-500">
                     {outcome.feedback_count} linked feedback responses
                   </p>
