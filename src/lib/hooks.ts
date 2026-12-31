@@ -6,7 +6,7 @@ import type {
   Brand, BrandInput, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
   Measurement, MeasurementValues, Profile, ProfileInput, RecommendationResponse,
   SizeChart, SizeChartCreate, User, Product, ProductInput, WishlistItem,
-  ProductRecommendation, PurchaseReport, FitFeedback, FitRating, FeedbackOverview,
+  ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
   AppNotification, Role, ProductUpdate, FitVersionSummary,
 } from "./types";
 
@@ -295,6 +295,21 @@ export function useDeletePurchaseReport() {
   return useMutation({
     mutationFn: (id: number) => api(`/purchase-reports/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase-reports"] }),
+  });
+}
+
+export function useUpdatePurchaseOutcome() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reportId, outcome }: { reportId: number; outcome: PurchaseOutcomeInput }) =>
+      api<PurchaseReport>(`/purchase-reports/${reportId}/outcome`, {
+        method: "PATCH",
+        body: outcome,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["purchase-reports"] });
+      qc.invalidateQueries({ queryKey: ["fit-version-summary"] });
+    },
   });
 }
 

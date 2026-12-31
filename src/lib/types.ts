@@ -195,8 +195,24 @@ export interface PurchaseReport {
   purchased_size: string;
   purchase_date: string;
   quantity: number;
-  verification_status: "self_reported";
+  verification_status: "self_reported" | "admin_verified";
+  outcome_status: PurchaseOutcomeStatus | null;
+  outcome_reason: PurchaseOutcomeReason | null;
+  exchange_size: string | null;
+  outcome_reported_at: string | null;
   created_at: string;
+}
+export type PurchaseOutcomeStatus = "kept" | "returned" | "exchanged";
+export type PurchaseOutcomeReason =
+  | "fit_too_small"
+  | "fit_too_large"
+  | "quality_issue"
+  | "style_preference"
+  | "other";
+export interface PurchaseOutcomeInput {
+  outcome_status: PurchaseOutcomeStatus;
+  outcome_reason?: PurchaseOutcomeReason | null;
+  exchange_size?: string | null;
 }
 export type FitRating = "too_small" | "about_right" | "too_large";
 export interface FitFeedback {
@@ -231,6 +247,14 @@ export interface FitChartRevision {
 export interface FitVersionEvidence {
   evidence_source: "self_reported" | "admin_verified_purchase";
   feedback_count: number;
+  reported_outcome_count: number;
+  kept_report_count: number;
+  kept_units: number;
+  returned_report_count: number;
+  returned_units: number;
+  exchanged_report_count: number;
+  exchanged_units: number;
+  outcome_reason_counts: Record<string, number>;
   too_small_count: number;
   about_right_count: number;
   too_large_count: number;

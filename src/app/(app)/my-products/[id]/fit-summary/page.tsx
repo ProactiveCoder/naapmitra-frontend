@@ -23,6 +23,17 @@ function percentage(value: number | null): string {
 function EvidenceCard({ evidence }: { evidence: FitVersionEvidence }) {
   const isReviewedPurchase = evidence.evidence_source === "admin_verified_purchase";
   const sampleTotal = evidence.feedback_count || 1;
+  const keptUnits = evidence.kept_units ?? 0;
+  const returnedUnits = evidence.returned_units ?? 0;
+  const exchangedUnits = evidence.exchanged_units ?? 0;
+  const outcomeReasonCounts = evidence.outcome_reason_counts ?? {};
+  const reasonLabels: Record<string, string> = {
+    fit_too_small: "Fit too small",
+    fit_too_large: "Fit too large",
+    quality_issue: "Quality issue",
+    style_preference: "Style preference",
+    other: "Other",
+  };
 
   return (
     <Card className="p-4 sm:p-5">
@@ -88,6 +99,41 @@ function EvidenceCard({ evidence }: { evidence: FitVersionEvidence }) {
           </dd>
         </div>
       </dl>
+
+      <section className="border-t border-slate-100 pt-4" aria-label="Customer-reported purchase outcomes">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h4 className="text-sm font-semibold">Reported purchase outcomes</h4>
+          <p className="text-xs text-slate-500">
+            {evidence.reported_outcome_count ?? 0} purchase reports
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {[
+            ["Kept", evidence.kept_report_count ?? 0, keptUnits],
+            ["Returned", evidence.returned_report_count ?? 0, returnedUnits],
+            ["Exchanged", evidence.exchanged_report_count ?? 0, exchangedUnits],
+          ].map(([label, reports, units]) => (
+            <div key={label} className="rounded-lg bg-[#f7f5f0] px-2 py-3">
+              <p className="text-xs text-slate-500">{label}</p>
+              <p className="mt-1 font-display text-xl font-semibold">{units}</p>
+              <p className="text-xs text-slate-500">{reports} reports</p>
+            </div>
+          ))}
+        </div>
+        {Object.keys(outcomeReasonCounts).length > 0 && (
+          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+            {Object.entries(outcomeReasonCounts).map(([reason, count]) => (
+              <div key={reason} className="flex gap-1">
+                <dt>{reasonLabels[reason] ?? reason}:</dt>
+                <dd>{count}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {!(evidence.reported_outcome_count ?? 0) && (
+          <p className="mt-2 text-xs text-slate-500">No purchase outcomes reported yet.</p>
+        )}
+      </section>
     </Card>
   );
 }
@@ -139,7 +185,8 @@ export default function MerchantFitSummaryPage() {
         Purchase review only indicates that an admin reviewed the purchase reference.
         Fit ratings remain customer-reported; sample counts are shown so you can judge
         how much evidence each version has. Unattributed feedback has no linked
-        recommendation or could not be matched to one chart result.
+        recommendation or could not be matched to one chart result. Purchase
+        outcomes and reasons are also customer-reported.
       </Card>
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Fit outcome totals">
