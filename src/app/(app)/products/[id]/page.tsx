@@ -10,7 +10,7 @@ import {
   useSaveFeedback, useSaveWishlist, useTrackedRecommendation,
 } from "@/lib/hooks";
 import type { FitRating, ProductRecommendation } from "@/lib/types";
-import { cap } from "@/lib/format";
+import { cap, fitSignalLabel } from "@/lib/format";
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
@@ -152,6 +152,9 @@ export default function ProductDetailPage() {
               {recommend.error && <ErrorNote error={recommend.error} />}
               {recommendation && <div className="space-y-3 rounded-xl bg-[#f7f5f0] p-4">
                 <p className="text-xs text-slate-500">Tracked recommendation · event {recommendation.recommendation_event_id ?? "not recorded"}</p>
+                <p className="text-xs text-slate-500">
+                  This is a rule-based chart comparison, not a probability that the garment will fit.
+                </p>
                 {recommendation.results.length ? (
                   <fieldset className="space-y-3">
                     <legend className="text-sm font-medium">Choose the result that matches the fit you used</legend>
@@ -166,7 +169,7 @@ export default function ProductDetailPage() {
                         />
                         <span>
                           <span className="block text-sm text-slate-600">
-                            {cap(result.fit_label)} fit · {cap(result.confidence_label)} confidence
+                            {cap(result.fit_label)} fit · {fitSignalLabel(result.confidence_label)}
                           </span>
                           <span className="block font-display text-2xl font-bold">{result.recommended_size}</span>
                           <span className="block text-sm text-slate-600">{result.summary}</span>

@@ -8,8 +8,8 @@ import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageHe
 import { cap, fmtDateTime } from "@/lib/format";
 import {
   useAddMeasurement,
-  useCurrentMeasurements,
   useExportMeasurements,
+  useFitPassport,
   useMeasurements,
   useProfile,
 } from "@/lib/hooks";
@@ -19,7 +19,7 @@ import type { MeasurementValues } from "@/lib/types";
 export default function ProfileDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number(use(params).id);
   const profile = useProfile(id);
-  const current = useCurrentMeasurements(id);
+  const passport = useFitPassport(id);
   const history = useMeasurements(id);
   const exportHistory = useExportMeasurements(id);
   const toast = useToast();
@@ -51,7 +51,10 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
   if (profile.isLoading) return <Spinner />;
   if (profile.error) return <ErrorNote error={profile.error} />;
   const p = profile.data!;
-  const hasAny = current.data && Object.values(current.data).some((v) => v != null);
+  const measurementsByField = new Map(
+    passport.data?.measurements.map((measurement) => [measurement.field, measurement] as const) ?? [],
+  );
+  const hasAny = measurementsByField.size > 0;
 
   return (
     <>
@@ -78,10 +81,13 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
       </p>
 
       <section aria-labelledby="current" className="mb-8">
-        <h2 id="current" className="mb-1 font-display text-lg font-semibold">Current measurements</h2>
-        <p className="mb-3 text-sm text-ink-soft">The newest value saved for each measurement.</p>
-        {current.isLoading && <Spinner />}
-        {current.data && !hasAny && (
+        <h2 id="current" className="mb-1 font-display text-lg font-semibold">Fit Passport</h2>
+        <p className="mb-3 text-sm text-ink-soft">
+          The latest saved value for each measurement, with its source and recorded date.
+        </p>
+        {passport.isLoading && <Spinner />}
+        <ErrorNote error={passport.error} />
+        {passport.data && !hasAny && (
           <EmptyState
             title="No measurements yet"
             body="Add at least one measurement to get size recommendations."
@@ -91,17 +97,30 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
         {hasAny && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {MEASUREMENT_FIELDS.map((f) => {
-              const v = current.data?.[f.key];
+              const measurement = measurementsByField.get(f.key);
               return (
                 <Card key={f.key} className="p-3">
                   <p className="text-xs text-ink-mute">{f.label}</p>
                   <p className="mt-0.5 font-display text-xl font-semibold tabular-nums">
-                    {v != null ? <>{v}<span className="ml-1 text-sm font-normal text-ink-mute">{f.unit}</span></> : <span className="text-ink-mute">–</span>}
+                    {measurement ? <>{measurement.value}<span className="ml-1 text-sm font-normal text-ink-mute">{measurement.unit}</span></> : <span className="text-ink-mute">–</span>}
                   </p>
+                  {measurement && (
+                    <p className="mt-2 text-[11px] leading-4 text-ink-mute">
+                      {measurement.source === "camera_estimate" ? "Client-reported camera estimate" : "Manually entered"}
+                      <br />
+                      {fmtDateTime(measurement.recorded_at)}
+                      {measurement.model_version && <><br />Model {measurement.model_version}</>}
+                    </p>
+                  )}
                 </Card>
               );
             })}
           </div>
+        )}
+        {hasAny && passport.data?.measurements.some((measurement) => measurement.source === "camera_estimate") && (
+          <p className="mt-3 text-xs text-ink-mute">
+            Camera-estimate source and model details are client-reported; NaapMitra has not independently validated their measurement accuracy.
+          </p>
         )}
       </section>
 

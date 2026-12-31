@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Brand, BrandInput, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
-  Measurement, MeasurementValues, Profile, ProfileInput, ProfileMeasurementExport, RecommendationResponse,
+  FitPassport, Measurement, MeasurementValues, Profile, ProfileInput, ProfileMeasurementExport, RecommendationResponse,
   SizeChart, SizeChartCreate, User, Product, ProductInput, WishlistItem,
   ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
-  AppNotification, Role, ProductUpdate, FitVersionSummary,
+  AdminChartQualitySummary, AppNotification, Role, ProductUpdate, FitVersionSummary,
 } from "./types";
 
 const MAX = 200; // backend page-size ceiling
@@ -26,6 +26,12 @@ export const useCurrentMeasurements = (id: number) =>
   useQuery({
     queryKey: ["profiles", id, "current"],
     queryFn: () => api<MeasurementValues>(`/profiles/${id}/measurements/current`),
+  });
+
+export const useFitPassport = (id: number) =>
+  useQuery({
+    queryKey: ["profiles", id, "fit-passport"],
+    queryFn: () => api<FitPassport>(`/profiles/${id}/fit-passport`),
   });
 
 export const useMeasurements = (id: number) =>
@@ -339,6 +345,21 @@ export const useFitVersionSummary = (productId: number) =>
     enabled: Number.isSafeInteger(productId) && productId > 0,
     queryFn: () =>
       api<FitVersionSummary>(`/products/${productId}/feedback/version-summary`),
+  });
+
+export const useAdminChartQuality = (filters: {
+  brand_id?: number;
+  category_id?: number;
+  status?: "draft" | "verified";
+  limit?: number;
+  offset?: number;
+} = {}) =>
+  useQuery({
+    queryKey: ["admin-chart-quality", filters],
+    queryFn: () =>
+      api<AdminChartQualitySummary>("/admin/size-chart-quality", {
+        query: { ...filters, limit: filters.limit ?? 25 },
+      }),
   });
 
 export function useSaveFeedback(productId: number, feedbackId?: number) {

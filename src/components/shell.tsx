@@ -30,6 +30,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/brands", label: "Brands", icon: Store },
   { href: "/admin/categories", label: "Categories", icon: Layers },
   { href: "/admin/size-charts", label: "Size charts", icon: Table2 },
+  { href: "/admin/chart-quality", label: "Chart quality", icon: Table2 },
   { href: "/admin/size-charts/import", label: "Import chart CSV", icon: FileSpreadsheet },
   { href: "/admin/users", label: "User access", icon: Users },
   { href: "/admin/audit", label: "Audit log", icon: ClipboardList },

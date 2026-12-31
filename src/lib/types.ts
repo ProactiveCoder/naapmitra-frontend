@@ -43,6 +43,19 @@ export interface Measurement extends MeasurementValues {
   model_version: string | null;
   created_at: string;
 }
+export interface FitPassportMeasurement {
+  field: MeasurementKey;
+  value: number;
+  unit: "cm" | "kg";
+  source: "manual" | "camera_estimate";
+  recorded_at: string;
+  model_version: string | null;
+}
+export interface FitPassport {
+  profile_id: number;
+  fit_preference: FitPref;
+  measurements: FitPassportMeasurement[];
+}
 export interface ProfileMeasurementExport {
   profile: Profile;
   exported_at: string;
@@ -282,6 +295,34 @@ export interface FitVersionSummary {
   product_id: number;
   unattributed_feedback_count: number;
   outcomes: FitVersionOutcome[];
+}
+export interface ChartQualitySizeInsight {
+  size_label: string;
+  recommendation_count: number;
+  feedback_count: number;
+  evidence_breakdown: FitVersionEvidence[];
+}
+export interface ChartQualityRevision {
+  chart_id: number;
+  brand_name: string;
+  category_name: string;
+  gender: string;
+  chart_status: "draft" | "verified";
+  chart_revision: number | null;
+  current_revision: number;
+  is_current_revision: boolean;
+  fit_label: string;
+  engine_version: string | null;
+  recommendation_event_count: number;
+  feedback_count: number;
+  size_insights: ChartQualitySizeInsight[];
+}
+export interface AdminChartQualitySummary {
+  total_chart_count: number;
+  limit: number;
+  offset: number;
+  unattributed_feedback_count: number;
+  chart_revisions: ChartQualityRevision[];
 }
 export interface AppNotification {
   id: number;

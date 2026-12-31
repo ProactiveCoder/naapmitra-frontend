@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 import { RangeBar } from "@/components/range-bar";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { cap } from "@/lib/format";
+import { cap, fitSignalLabel } from "@/lib/format";
 import { DIMENSION_LABEL } from "@/lib/measurements";
 import { useBrands, useCategories, useProfiles, useRecommendation, type RecommendParams } from "@/lib/hooks";
 import type { ChartRecommendation } from "@/lib/types";
@@ -133,11 +133,14 @@ function ResultCard({ r, profileId }: { r: ChartRecommendation; profileId: numbe
           <p className="font-display text-5xl font-bold text-tape">{r.recommended_size}</p>
         </div>
         <div className="text-right">
-          <Badge tone={tone}>{cap(r.confidence_label)} confidence</Badge>
-          <p className="mt-1 text-sm tabular-nums text-white/65">{Math.round(r.confidence * 100)}% match</p>
+          <Badge tone={tone}>{fitSignalLabel(r.confidence_label)}</Badge>
+          <p className="mt-1 text-xs text-white/65">Rule-based chart signal</p>
         </div>
       </div>
       <div className="space-y-5 p-5">
+        <p className="rounded-md bg-paper px-3 py-2 text-xs text-ink-soft">
+          This compares your available measurements with the chart ranges. It is not a probability that the garment will fit.
+        </p>
         <p className="text-sm text-ink-soft">{r.summary}</p>
         <div className="grid gap-5 sm:grid-cols-2">
           {r.details.map((d) => <RangeBar key={d.dimension} d={d} />)}
