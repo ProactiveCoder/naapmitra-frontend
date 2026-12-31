@@ -16,6 +16,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  is_active: boolean;
+  must_change_password: boolean;
   created_at: string;
 }
 
@@ -38,7 +40,13 @@ export interface Measurement extends MeasurementValues {
   id: number;
   source: string;
   confidence: Record<string, unknown> | null;
+  model_version: string | null;
   created_at: string;
+}
+export interface ProfileMeasurementExport {
+  profile: Profile;
+  exported_at: string;
+  measurements: Measurement[];
 }
 
 export interface Brand {

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Brand, BrandInput, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
-  Measurement, MeasurementValues, Profile, ProfileInput, RecommendationResponse,
+  Measurement, MeasurementValues, Profile, ProfileInput, ProfileMeasurementExport, RecommendationResponse,
   SizeChart, SizeChartCreate, User, Product, ProductInput, WishlistItem,
   ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
   AppNotification, Role, ProductUpdate, FitVersionSummary,
@@ -33,6 +33,13 @@ export const useMeasurements = (id: number) =>
     queryKey: ["profiles", id, "measurements"],
     queryFn: () => api<Measurement[]>(`/profiles/${id}/measurements`, { query: { limit: 50 } }),
   });
+
+export function useExportMeasurements(profileId: number) {
+  return useMutation({
+    mutationFn: () =>
+      api<ProfileMeasurementExport>(`/profiles/${profileId}/measurements/export`),
+  });
+}
 
 export function useSaveProfile(id?: number) {
   const qc = useQueryClient();
@@ -378,11 +385,46 @@ export function useNotificationActions() {
   };
 }
 
-export const useAdminUsers = (role?: Role) =>
+export const useAdminUsers = (filters: {
+  role?: Role;
+  is_active?: boolean;
+  q?: string;
+  offset?: number;
+} = {}) =>
   useQuery({
-    queryKey: ["admin-users", role],
-    queryFn: () => api<User[]>("/auth/users", { query: { role, limit: MAX } }),
+    queryKey: ["admin-users", filters],
+    queryFn: () => api<User[]>("/auth/users", { query: { ...filters, limit: MAX } }),
   });
+
+function useInvalidateAdminUsers() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ["admin-users"] });
+}
+
+export function useCreateAdminUser() {
+  const invalidate = useInvalidateAdminUsers();
+  return useMutation({
+    mutationFn: (data: {
+      name: string;
+      email: string;
+      temporary_password: string;
+      role: "user" | "merchant";
+    }) => api<User>("/auth/users", { method: "POST", body: data }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateAdminUser() {
+  const invalidate = useInvalidateAdminUsers();
+  return useMutation({
+    mutationFn: ({ userId, name, email }: {
+      userId: number;
+      name: string;
+      email: string;
+    }) => api<User>(`/auth/users/${userId}`, { method: "PATCH", body: { name, email } }),
+    onSuccess: invalidate,
+  });
+}
 
 export function useAssignUserRole() {
   const qc = useQueryClient();
@@ -393,6 +435,32 @@ export function useAssignUserRole() {
       qc.invalidateQueries({ queryKey: ["admin-users"] });
       qc.invalidateQueries({ queryKey: ["notifications"] });
     },
+  });
+}
+
+export function useUpdateAdminUserStatus() {
+  const invalidate = useInvalidateAdminUsers();
+  return useMutation({
+    mutationFn: ({ userId, is_active }: { userId: number; is_active: boolean }) =>
+      api<User>(`/auth/users/${userId}/status`, {
+        method: "PATCH",
+        body: { is_active },
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useResetAdminUserPassword() {
+  const invalidate = useInvalidateAdminUsers();
+  return useMutation({
+    mutationFn: ({ userId, temporary_password }: {
+      userId: number;
+      temporary_password: string;
+    }) => api<User>(`/auth/users/${userId}/temporary-password`, {
+      method: "POST",
+      body: { temporary_password },
+    }),
+    onSuccess: invalidate,
   });
 }
 

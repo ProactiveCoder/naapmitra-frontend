@@ -82,7 +82,10 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 }
 
 /** Login / register / logout go to dedicated routes that manage the cookies. */
-export async function authRequest<T>(path: "login" | "register", body: unknown): Promise<T> {
+export async function authRequest<T>(
+  path: "login" | "register" | "change-password",
+  body: unknown,
+): Promise<T> {
   const res = await fetch(`/api/auth/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

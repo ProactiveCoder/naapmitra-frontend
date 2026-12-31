@@ -6,7 +6,13 @@ import { use, useState } from "react";
 import { useToast } from "@/components/providers";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 import { cap, fmtDateTime } from "@/lib/format";
-import { useAddMeasurement, useCurrentMeasurements, useMeasurements, useProfile } from "@/lib/hooks";
+import {
+  useAddMeasurement,
+  useCurrentMeasurements,
+  useExportMeasurements,
+  useMeasurements,
+  useProfile,
+} from "@/lib/hooks";
 import { MEASUREMENT_FIELDS } from "@/lib/measurements";
 import type { MeasurementValues } from "@/lib/types";
 
@@ -15,7 +21,32 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
   const profile = useProfile(id);
   const current = useCurrentMeasurements(id);
   const history = useMeasurements(id);
+  const exportHistory = useExportMeasurements(id);
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
+
+  async function downloadMeasurements() {
+    try {
+      const data = await exportHistory.mutateAsync();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `naapmitra-profile-${id}-measurements.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Measurement history downloaded.");
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Could not download measurement history.",
+        "error",
+      );
+    }
+  }
 
   if (profile.isLoading) return <Spinner />;
   if (profile.error) return <ErrorNote error={profile.error} />;
@@ -30,10 +61,21 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <Link href={`/recommend?profile=${p.id}`}><Button variant="secondary">Find my size</Button></Link>
+            <Button
+              variant="secondary"
+              onClick={downloadMeasurements}
+              loading={exportHistory.isPending}
+            >
+              Export measurements
+            </Button>
             <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden /> Add measurements</Button>
           </>
         }
       />
+      <ErrorNote error={exportHistory.error} />
+      <p className="mb-5 text-xs text-ink-mute">
+        Your export includes the complete measurement history and any saved camera-estimate provenance.
+      </p>
 
       <section aria-labelledby="current" className="mb-8">
         <h2 id="current" className="mb-1 font-display text-lg font-semibold">Current measurements</h2>

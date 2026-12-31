@@ -22,5 +22,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
     );
   }
+  if (session.user.must_change_password) redirect("/change-password");
   return <Shell user={session.user}>{children}</Shell>;
 }
