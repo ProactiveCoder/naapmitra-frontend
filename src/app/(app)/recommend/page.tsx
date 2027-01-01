@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Ruler } from "lucide-react";
 import { LiveTape } from "@/components/live-tape";
-import { ShirtFitMap } from "@/components/shirt-fit-map";
+import { ShirtFitViewer } from "@/components/shirt-fit-viewer";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Select, Spinner } from "@/components/ui";
 import { cap, fitSignalLabel } from "@/lib/format";
 import { useBrandMatrix, useCategories, useProfiles, type BrandMatrixParams } from "@/lib/hooks";
@@ -232,7 +232,7 @@ function RecommendInner() {
                       {activeResult.recommended_size}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 whitespace-nowrap text-right">
                     <Badge tone={activeResult.confidence_label === "high" ? "good" : activeResult.confidence_label === "medium" ? "warn" : "bad"}>
                       {fitSignalLabel(activeResult.confidence_label)}
                     </Badge>
@@ -301,8 +301,8 @@ function RecommendInner() {
               </div>
             </div>
 
-            {/* LEFT COLUMN ON DESKTOP, SECOND ON MOBILE: Brand switcher + ShirtFitMap + LiveTape */}
-            <div className="space-y-4 lg:order-1">
+            {/* LEFT COLUMN ON DESKTOP, SECOND ON MOBILE: Brand switcher + ShirtFitViewer + LiveTape */}
+            <div className="min-w-0 space-y-4 lg:order-1">
               {/* Brand switcher (uses stateless brand-matrix — zero saved recommendation events) */}
               <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Compare verified brands">
                 {items.map((item) => {
@@ -357,8 +357,8 @@ function RecommendInner() {
                 </div>
               )}
 
-              {/* Live SVG Shirt Fit Map */}
-              <ShirtFitMap
+              {/* 3D / 2D Shirt Fit View (3D lazy-loaded only on this screen, automatic 2D fallback) */}
+              <ShirtFitViewer
                 details={activeResult.details}
                 measurementBasis={measurementBasis}
                 activeDimension={activeDetail?.dimension}
