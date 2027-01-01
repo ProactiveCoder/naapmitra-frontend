@@ -7,6 +7,49 @@ export type FitPref = "slim" | "regular" | "relaxed";
 export type CategoryKind = "top" | "bottom" | "footwear";
 export type ChartStatus = "draft" | "verified";
 export type ChartSource = "manual" | "ai_extracted" | "brand";
+export type MeasurementBasis = "body" | "garment";
+export type DimensionMode = "circumference" | "flat_width";
+export interface EaseRuleRange { min_cm: number; max_cm: number }
+export type EaseRules = Partial<Record<FitPref, Partial<Record<Dimension, EaseRuleRange>>>>;
+export interface ChartSnapshot {
+  fit_label: string;
+  measurement_basis: MeasurementBasis;
+  dimension_modes: Partial<Record<Dimension, DimensionMode>> | null;
+  ease_rules: EaseRules | null;
+  source: ChartSource;
+  source_url: string | null;
+  notes: string | null;
+  rows: Array<{ size_label: string; sort_order: number; ranges: Partial<Record<Dimension, Range>> }>;
+}
+export interface SizeChartRevision {
+  id: number;
+  chart_id: number;
+  revision: number;
+  status_at_snapshot: ChartStatus;
+  change_summary: string;
+  snapshot: ChartSnapshot;
+  created_by_id: number | null;
+  created_at: string;
+}
+export interface SizeChartTestRequest {
+  fit_preference: FitPref;
+  measurements: Partial<Record<Dimension, number>>;
+  use_draft?: boolean;
+}
+export interface SizeChartTestResponse {
+  chart_id: number;
+  revision_tested: number;
+  is_draft: boolean;
+  measurement_basis: MeasurementBasis;
+  fit_preference: FitPref;
+  recommended_size: string;
+  confidence: number;
+  confidence_label: "high" | "medium" | "low";
+  summary: string;
+  details: DimensionDetail[];
+  alternatives: { size: string; note: string }[];
+  missing_measurements: string[];
+}
 export type Dimension =
   | "height" | "chest" | "waist" | "hip" | "shoulder"
   | "sleeve" | "inseam" | "neck" | "thigh" | "foot_length";
@@ -102,9 +145,16 @@ export interface SizeChart {
   gender: ChartGender;
   fit_label: string;
   revision: number;
+  measurement_basis: MeasurementBasis;
+  dimension_modes: Partial<Record<Dimension, DimensionMode>> | null;
+  ease_rules: EaseRules | null;
   notes: string | null;
   source: ChartSource;
+  source_url: string | null;
   status: ChartStatus;
+  has_unpublished_changes: boolean;
+  draft_revision: number | null;
+  draft_snapshot: ChartSnapshot | null;
   verified_at: string | null;
   created_at: string;
   updated_at: string;
@@ -115,8 +165,12 @@ export interface SizeChartCreate {
   category_id: number;
   gender: ChartGender;
   fit_label: string;
+  measurement_basis?: MeasurementBasis;
+  dimension_modes?: Partial<Record<Dimension, DimensionMode>> | null;
+  ease_rules?: EaseRules | null;
   notes?: string | null;
   source: ChartSource;
+  source_url?: string | null;
   rows: ChartRowIn[];
 }
 
@@ -127,6 +181,11 @@ export interface DimensionDetail {
   size_range: Range;
   status: "within_range" | "below_range" | "above_range";
   gap_cm: number;
+  measurement_basis?: MeasurementBasis;
+  input_mode?: DimensionMode | null;
+  raw_size_range?: Range | null;
+  ease_range_cm?: EaseRuleRange | null;
+  target_range_cm?: Range | null;
 }
 export interface ChartRecommendation {
   chart_id: number;
