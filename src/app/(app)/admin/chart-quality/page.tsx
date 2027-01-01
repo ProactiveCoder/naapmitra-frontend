@@ -179,6 +179,82 @@ export default function AdminChartQualityPage() {
             </Card>
           </div>
 
+          {Boolean(quality.data.review_items?.length) && (
+            <Card className="border-danger/30 bg-danger-wash/40 p-5">
+              <h2 className="font-display text-lg font-bold text-danger">
+                Review items (≥ 3 distinct users reporting the same complaint)
+              </h2>
+              <p className="mt-1 text-xs text-ink-soft">
+                Computed for human review only. Size charts and ease rules are never changed automatically. No free-text notes, names, or body measurements are shown.
+              </p>
+              <ul className="mt-3 divide-y divide-danger/15 rounded-lg border border-danger/20 bg-white">
+                {quality.data.review_items!.map((item, idx) => (
+                  <li key={`${item.chart_id}-${item.chart_revision}-${item.size_label}-${item.evidence_source}-${item.complaint_type}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <div>
+                      <p className="font-semibold text-ink">
+                        {item.brand_name} · {item.category_name} · v{item.chart_revision} · Size {item.size_label}
+                      </p>
+                      <p className="text-xs text-ink-soft">
+                        {item.message} · n={item.total_responses_n}
+                        {item.is_small_sample ? " · Small sample" : ""}
+                      </p>
+                    </div>
+                    <Link href={`/admin/size-charts/${item.chart_id}`}>
+                      <Button variant="secondary">Review chart</Button>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {Boolean(quality.data.brand_accuracy?.length) && (
+            <Card className="overflow-hidden">
+              <div className="border-b border-paper-line p-4 sm:p-5">
+                <h2 className="font-display text-lg font-bold text-ink">Accuracy by brand &amp; chart version</h2>
+                <p className="mt-0.5 text-xs text-ink-mute">
+                  Product feedback and garment-match feedback are kept strictly separate. Old versions never count against newer versions.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="bg-paper text-xs text-ink-soft">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Brand</th>
+                      <th className="px-4 py-2.5 font-medium">Version</th>
+                      <th className="px-4 py-2.5 font-medium">Product Right % (n)</th>
+                      <th className="px-4 py-2.5 font-medium">Garment-match Right % (n)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-paper-line">
+                    {quality.data.brand_accuracy!.map((row) => (
+                      <tr key={`${row.brand_id}-${row.chart_revision ?? "unknown"}`}>
+                        <td className="px-4 py-3 font-semibold text-ink">{row.brand_name}</td>
+                        <td className="px-4 py-3 tabular-nums text-ink-soft">{row.chart_revision ? `v${row.chart_revision}` : "Unknown"}</td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {row.product_n > 0 ? (
+                            <span>
+                              <strong>{row.product_right_percentage?.toFixed(1)}%</strong> · n={row.product_n}
+                              {row.product_is_small_sample && <span className="ml-2"><Badge tone="warn">Small sample</Badge></span>}
+                            </span>
+                          ) : <span className="text-ink-mute">— (n=0)</span>}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {row.garment_match_n > 0 ? (
+                            <span>
+                              <strong>{row.garment_match_right_percentage?.toFixed(1)}%</strong> · n={row.garment_match_n}
+                              {row.garment_match_is_small_sample && <span className="ml-2"><Badge tone="warn">Small sample</Badge></span>}
+                            </span>
+                          ) : <span className="text-ink-mute">— (n=0)</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
           {revisions.length === 0 && (
             <Card className="p-6 text-center text-sm text-slate-500">
               No size charts match these filters.
