@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
-  Brand, BrandInput, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
+  Brand, BrandInput, BrandSizeMatrixResponse, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
   FitPassport, Measurement, MeasurementValues, Profile, ProfileInput, ProfileMeasurementExport, RecommendationResponse,
-  SizeChart, SizeChartCreate, User, Product, ProductInput, WishlistItem,
+  SizeChart, SizeChartCreate, StyleInspiration, StyleInspirationInput, StyleMatchRequest, StyleMatchResponse,
+  User, Product, ProductInput, WishlistItem,
   ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
   AdminChartQualitySummary, AppNotification, Role, ProductUpdate, FitVersionSummary,
 } from "./types";
@@ -196,6 +197,33 @@ export const useRecommendation = (params: RecommendParams | null) =>
     queryFn: () => api<RecommendationResponse>("/recommend", { query: { ...params } }),
   });
 
+export interface BrandMatrixParams {
+  profile_id: number;
+  category_id: number;
+  fit_label?: string;
+}
+
+export const useBrandMatrix = (params: BrandMatrixParams | null) =>
+  useQuery({
+    queryKey: ["recommend", "brand-matrix", params],
+    enabled: params !== null,
+    retry: false,
+    queryFn: () => api<BrandSizeMatrixResponse>("/recommend/brand-matrix", { query: { ...params } }),
+  });
+
+export function useStyleMatch() {
+  return useMutation({
+    mutationFn: (data: StyleMatchRequest) =>
+      api<StyleMatchResponse>("/style-inspirations/match", { method: "POST", body: data }),
+  });
+}
+
+export function useDeleteMyAccount() {
+  return useMutation({
+    mutationFn: () => api("/auth/me", { method: "DELETE" }),
+  });
+}
+
 // ---------- Products, moderation, and customer outcomes ----------
 export interface ProductFilters {
   q?: string;
@@ -271,6 +299,41 @@ export function useRemoveWishlist() {
   return useMutation({
     mutationFn: (id: number) => api(`/wishlist/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["wishlist"] }),
+  });
+}
+
+export const useStyleInspirations = (profileId?: number) =>
+  useQuery({
+    queryKey: ["style-inspirations", profileId],
+    queryFn: () =>
+      api<StyleInspiration[]>("/style-inspirations", {
+        query: { profile_id: profileId, limit: MAX },
+      }),
+  });
+
+export function useSaveStyleInspiration(id?: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: StyleInspirationInput) =>
+      id
+        ? api<StyleInspiration>(`/style-inspirations/${id}`, {
+            method: "PATCH",
+            body: data,
+          })
+        : api<StyleInspiration>("/style-inspirations", {
+            method: "POST",
+            body: data,
+          }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["style-inspirations"] }),
+  });
+}
+
+export function useDeleteStyleInspiration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      api(`/style-inspirations/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["style-inspirations"] }),
   });
 }
 

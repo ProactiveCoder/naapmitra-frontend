@@ -5,8 +5,9 @@ import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Naapmitra", template: "%s · Naapmitra" },
-  description: "Find the right clothing size in any brand.",
+  title: { default: "NaapMitra — Personal Fit & Styling Assistant", template: "%s · NaapMitra" },
+  description:
+    "Create your body profile once. Get exact size recommendations across clothing brands and turn style inspiration into outfits that actually fit.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

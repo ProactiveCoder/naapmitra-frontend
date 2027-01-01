@@ -1,8 +1,9 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import clsx from "clsx";
+import { Camera, Plus } from "lucide-react";
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useToast } from "@/components/providers";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 import { cap, fmtDateTime } from "@/lib/format";
@@ -13,6 +14,14 @@ import {
   useMeasurements,
   useProfile,
 } from "@/lib/hooks";
+import {
+  formatMeasurement,
+  getDisplayBounds,
+  readStoredUnit,
+  toCanonicalValue,
+  writeStoredUnit,
+  type LengthUnit,
+} from "@/lib/measurement-units";
 import { MEASUREMENT_FIELDS } from "@/lib/measurements";
 import type { MeasurementValues } from "@/lib/types";
 
@@ -24,6 +33,16 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
   const exportHistory = useExportMeasurements(id);
   const toast = useToast();
   const [adding, setAdding] = useState(false);
+  const [unit, setUnit] = useState<LengthUnit>("cm");
+
+  useEffect(() => {
+    setUnit(readStoredUnit());
+  }, []);
+
+  function changeUnit(next: LengthUnit) {
+    setUnit(next);
+    writeStoredUnit(next);
+  }
 
   async function downloadMeasurements() {
     try {
@@ -63,13 +82,28 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
         description={`${cap(p.gender)} · ${cap(p.fit_pref)} fit${p.birth_year ? ` · born ${p.birth_year}` : ""}`}
         actions={
           <>
+            <div className="inline-flex rounded-md border border-paper-line bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Display unit">
+              {(["cm", "in"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => changeUnit(option)}
+                  className={clsx(
+                    "rounded px-2.5 py-1.5 uppercase transition",
+                    unit === option ? "bg-brand text-white" : "text-ink-soft hover:text-ink",
+                  )}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
             <Link href={`/recommend?profile=${p.id}`}><Button variant="secondary">Find my size</Button></Link>
             <Button
               variant="secondary"
               onClick={downloadMeasurements}
               loading={exportHistory.isPending}
             >
-              Export measurements
+              Export JSON
             </Button>
             <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden /> Add measurements</Button>
           </>
@@ -77,8 +111,27 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
       />
       <ErrorNote error={exportHistory.error} />
       <p className="mb-5 text-xs text-ink-mute">
-        Your export includes the complete measurement history and any saved camera-estimate provenance.
+        Values are stored canonically in cm (weight in kg). Toggle cm/in anytime for easier tape reading.
       </p>
+
+      {/* Camera / AR scan roadmap card */}
+      <Card className="mb-7 flex flex-wrap items-center justify-between gap-4 border-brand/15 bg-brand-soft p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-tape">
+            <Camera className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-display text-sm font-bold text-ink">Phone Camera & AR Body Scan</p>
+              <Badge tone="warn">Roadmap</Badge>
+            </div>
+            <p className="mt-0.5 max-w-xl text-xs leading-5 text-ink-soft">
+              Guided manual entry gives the highest accuracy today. Optional camera-assisted scanning with explicit privacy controls is planned next.
+            </p>
+          </div>
+        </div>
+        <Button variant="secondary" onClick={() => setAdding(true)}>Use guided tape entry</Button>
+      </Card>
 
       <section aria-labelledby="current" className="mb-8">
         <h2 id="current" className="mb-1 font-display text-lg font-semibold">Fit Passport</h2>
@@ -99,10 +152,14 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
             {MEASUREMENT_FIELDS.map((f) => {
               const measurement = measurementsByField.get(f.key);
               return (
-                <Card key={f.key} className="p-3">
+                <Card key={f.key} className="p-3.5">
                   <p className="text-xs text-ink-mute">{f.label}</p>
                   <p className="mt-0.5 font-display text-xl font-semibold tabular-nums">
-                    {measurement ? <>{measurement.value}<span className="ml-1 text-sm font-normal text-ink-mute">{measurement.unit}</span></> : <span className="text-ink-mute">–</span>}
+                    {measurement ? (
+                      formatMeasurement(measurement.value, measurement.unit, unit)
+                    ) : (
+                      <span className="text-ink-mute">–</span>
+                    )}
                   </p>
                   {measurement && (
                     <p className="mt-2 text-[11px] leading-4 text-ink-mute">
@@ -117,17 +174,15 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
             })}
           </div>
         )}
-        {hasAny && passport.data?.measurements.some((measurement) => measurement.source === "camera_estimate") && (
-          <p className="mt-3 text-xs text-ink-mute">
-            Camera-estimate source and model details are client-reported; NaapMitra has not independently validated their measurement accuracy.
-          </p>
-        )}
       </section>
 
       <section aria-labelledby="history">
         <h2 id="history" className="mb-3 font-display text-lg font-semibold">History</h2>
         {history.isLoading && <Spinner />}
         <ErrorNote error={history.error} />
+        {history.data && history.data.length === 0 && (
+          <p className="text-sm text-ink-mute">Saved entries will appear here over time.</p>
+        )}
         {history.data && history.data.length > 0 && (
           <Card className="divide-y divide-paper-line">
             {history.data.map((m) => {
@@ -139,7 +194,9 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
                     <Badge>{cap(m.source)}</Badge>
                   </div>
                   <p className="text-sm text-ink-soft">
-                    {filled.map((f) => `${f.label} ${m[f.key]} ${f.unit}`).join(" · ")}
+                    {filled
+                      .map((f) => `${f.label} ${formatMeasurement(m[f.key] as number, f.unit, unit)}`)
+                      .join(" · ")}
                   </p>
                 </div>
               );
@@ -148,54 +205,151 @@ export default function ProfileDetailPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      {adding && <AddMeasurementModal profileId={id} onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddMeasurementModal
+          profileId={id}
+          initialUnit={unit}
+          onUnitChange={changeUnit}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </>
   );
 }
 
-function AddMeasurementModal({ profileId, onClose }: { profileId: number; onClose: () => void }) {
+function AddMeasurementModal({
+  profileId,
+  initialUnit,
+  onUnitChange,
+  onClose,
+}: {
+  profileId: number;
+  initialUnit: LengthUnit;
+  onUnitChange: (unit: LengthUnit) => void;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const add = useAddMeasurement(profileId);
+  const [unit, setUnit] = useState<LengthUnit>(initialUnit);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [clientError, setClientError] = useState<string | null>(null);
+
+  function switchUnit(next: LengthUnit) {
+    if (next === unit) return;
+    // Convert any currently entered numeric values to the new display unit
+    const converted: Record<string, string> = {};
+    for (const f of MEASUREMENT_FIELDS) {
+      const raw = values[f.key]?.trim();
+      if (!raw) continue;
+      if (f.unit === "kg") {
+        converted[f.key] = raw;
+        continue;
+      }
+      const n = Number(raw);
+      if (Number.isNaN(n)) {
+        converted[f.key] = raw;
+        continue;
+      }
+      const cm = toCanonicalValue(n, f.unit, unit);
+      converted[f.key] = String(next === "in" ? Number((cm / 2.54).toFixed(1)) : Number(cm.toFixed(1)));
+    }
+    setValues(converted);
+    setFieldErrors({});
+    setUnit(next);
+    onUnitChange(next);
+  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload: MeasurementValues = {};
+    const errors: Record<string, string> = {};
     for (const f of MEASUREMENT_FIELDS) {
       const raw = values[f.key]?.trim();
       if (!raw) continue;
       const n = Number(raw);
-      if (Number.isNaN(n) || n <= f.min || n >= f.max) {
-        setClientError(`${f.label} should be between ${f.min} and ${f.max} ${f.unit}.`);
-        return;
+      if (Number.isNaN(n)) {
+        errors[f.key] = "Enter a valid number.";
+        continue;
       }
-      payload[f.key] = n;
+      const canonical = toCanonicalValue(n, f.unit, unit);
+      if (canonical <= f.min || canonical >= f.max) {
+        const bounds = getDisplayBounds(f.min, f.max, f.unit, unit);
+        errors[f.key] = `Must be between ${bounds.min} and ${bounds.max} ${bounds.unit}.`;
+        continue;
+      }
+      payload[f.key] = canonical;
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setClientError("Please fix the highlighted measurements.");
+      return;
     }
     if (Object.keys(payload).length === 0) {
       setClientError("Enter at least one measurement.");
       return;
     }
     setClientError(null);
-    add.mutate(payload, { onSuccess: () => { toast("Measurements saved"); onClose(); } });
+    add.mutate(payload, {
+      onSuccess: () => {
+        toast("Measurements saved (stored canonically in cm).");
+        onClose();
+      },
+    });
   }
 
   return (
-    <Modal open onClose={onClose} title="Add measurements" wide>
+    <Modal open onClose={onClose} title="Guided measurements" wide>
       <form onSubmit={onSubmit} className="space-y-4">
-        <p className="text-sm text-ink-soft">Fill in what you know. Anything you leave empty keeps its previous value.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-paper p-3">
+          <p className="text-xs text-ink-soft">
+            Stand relaxed with a soft tape held snug, not tight. Empty fields keep their previous saved value.
+          </p>
+          <div className="inline-flex rounded-md border border-paper-line bg-white p-0.5 text-xs font-semibold">
+            {(["cm", "in"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => switchUnit(option)}
+                className={clsx(
+                  "rounded px-2.5 py-1 uppercase transition",
+                  unit === option ? "bg-brand text-white" : "text-ink-soft",
+                )}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
         {clientError && <ErrorNote error={new Error(clientError)} />}
         <ErrorNote error={add.error} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {MEASUREMENT_FIELDS.map((f) => (
-            <Field key={f.key} label={`${f.label} (${f.unit})`} hint={f.hint}>
-              <Input
-                type="number" inputMode="decimal" step="0.1"
-                value={values[f.key] ?? ""}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-              />
-            </Field>
-          ))}
+          {MEASUREMENT_FIELDS.map((f) => {
+            const displayUnit = f.unit === "kg" ? "kg" : unit;
+            return (
+              <Field
+                key={f.key}
+                label={`${f.label} (${displayUnit})`}
+                hint={f.hint}
+                error={fieldErrors[f.key]}
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={values[f.key] ?? ""}
+                  onChange={(e) => {
+                    setValues({ ...values, [f.key]: e.target.value });
+                    if (fieldErrors[f.key]) {
+                      const next = { ...fieldErrors };
+                      delete next[f.key];
+                      setFieldErrors(next);
+                    }
+                  }}
+                />
+              </Field>
+            );
+          })}
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

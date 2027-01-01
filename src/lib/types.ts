@@ -148,6 +148,55 @@ export interface RecommendationResponse {
   fit_preference: string;
   results: ChartRecommendation[];
 }
+export interface BrandSizeMatrixItem {
+  brand: { id: number; name: string; slug: string };
+  results: ChartRecommendation[];
+}
+export interface BrandSizeMatrixResponse {
+  profile_id: number;
+  category: { id: number; name: string; slug: string; kind: string };
+  fit_preference: string;
+  brands_checked: number;
+  items: BrandSizeMatrixItem[];
+  needed_any_of: string[];
+}
+export interface StyleMatchRequest {
+  profile_id: number;
+  inspiration_id?: number | null;
+  occasion?: string | null;
+  keywords?: string | null;
+  category_id?: number | null;
+  limit?: number;
+}
+export interface StyleMatchItem {
+  product_id: number;
+  name: string;
+  brand_name: string;
+  category_name: string;
+  category_kind: string;
+  description: string | null;
+  image_url: string | null;
+  product_url: string | null;
+  available_sizes: string[];
+  match_score: number;
+  match_reasons: string[];
+  recommended_size: string | null;
+  confidence_label: "high" | "medium" | "low" | null;
+  fit_note: string;
+}
+export interface StyleMatchResponse {
+  profile_id: number;
+  matching_mode: string;
+  query_terms: string[];
+  items: StyleMatchItem[];
+  note: string;
+}
+export interface PublicCatalogSummary {
+  active_brands: number;
+  verified_charts: number;
+  categories: number;
+  published_products: number;
+}
 
 export interface ProductVariant {
   id: number;
@@ -208,6 +257,23 @@ export interface WishlistItem {
   product_id: number;
   product: Product;
   created_at: string;
+}
+export interface StyleInspiration {
+  id: number;
+  profile_id: number;
+  title: string;
+  source_url: string;
+  occasion: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface StyleInspirationInput {
+  profile_id: number;
+  title: string;
+  source_url: string;
+  occasion?: string | null;
+  notes?: string | null;
 }
 export interface PurchaseReport {
   id: number;
