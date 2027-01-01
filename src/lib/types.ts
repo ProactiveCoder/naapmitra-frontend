@@ -449,6 +449,9 @@ export interface FitFeedback {
   id: number;
   profile_id: number;
   product_id: number;
+  brand_id?: number | null;
+  chart_revision?: number | null;
+  has_tried?: boolean | null;
   purchased_size: string;
   recommended_size: string | null;
   recommendation_event_id: number | null;
@@ -505,11 +508,45 @@ export interface FitVersionSummary {
   unattributed_feedback_count: number;
   outcomes: FitVersionOutcome[];
 }
+export interface GarmentMatchEvidence {
+  feedback_count: number;
+  too_small_count: number;
+  about_right_count: number;
+  too_large_count: number;
+  about_right_percentage: number | null;
+  is_small_sample: boolean;
+}
+export interface BrandAccuracyRow {
+  brand_id: number;
+  brand_name: string;
+  chart_revision: number | null;
+  product_n: number;
+  product_right_percentage: number | null;
+  product_is_small_sample: boolean;
+  garment_match_n: number;
+  garment_match_right_percentage: number | null;
+  garment_match_is_small_sample: boolean;
+}
+export interface FitReviewItem {
+  chart_id: number;
+  brand_name: string;
+  category_name: string;
+  chart_revision: number;
+  size_label: string;
+  complaint_type: "too_small" | "too_large";
+  distinct_user_count: number;
+  evidence_source: "product" | "garment_match";
+  total_responses_n: number;
+  is_small_sample: boolean;
+  message: string;
+}
 export interface ChartQualitySizeInsight {
   size_label: string;
   recommendation_count: number;
   feedback_count: number;
+  is_small_sample?: boolean;
   evidence_breakdown: FitVersionEvidence[];
+  garment_match_evidence?: GarmentMatchEvidence;
 }
 export interface ChartQualityRevision {
   chart_id: number;
@@ -524,6 +561,8 @@ export interface ChartQualityRevision {
   engine_version: string | null;
   recommendation_event_count: number;
   feedback_count: number;
+  garment_match_feedback_count?: number;
+  is_small_sample?: boolean;
   size_insights: ChartQualitySizeInsight[];
 }
 export interface AdminChartQualitySummary {
@@ -532,6 +571,8 @@ export interface AdminChartQualitySummary {
   offset: number;
   unattributed_feedback_count: number;
   chart_revisions: ChartQualityRevision[];
+  brand_accuracy?: BrandAccuracyRow[];
+  review_items?: FitReviewItem[];
 }
 export interface AppNotification {
   id: number;
