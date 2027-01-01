@@ -141,69 +141,78 @@ export default function FitsLikeMyShirtPage() {
       )}
 
       {garments.data && garments.data.length > 0 && (
-        <section className="divide-y divide-paper-line border-y border-paper-line bg-white">
-          {garments.data.map((g) => (
-            <article key={g.id} className="space-y-3 px-4 py-5 sm:px-6">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-bold text-ink">{g.name}</h2>
-                    <Badge>{g.category.name}</Badge>
-                    {g.size_label && <Badge tone="warn">Tag {g.size_label}</Badge>}
-                  </div>
-                  {g.brand_name && <p className="mt-0.5 text-xs text-ink-mute">{g.brand_name}</p>}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button variant="ghost" aria-label={`Edit ${g.name}`} onClick={() => startEdit(g)}>
-                    <Pencil className="h-4 w-4" aria-hidden />
-                  </Button>
-                  <Button variant="ghost" aria-label={`Delete ${g.name}`} onClick={() => setDeleting(g)}>
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </Button>
-                </div>
-              </div>
-
-              <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums text-ink-soft">
-                <div>
-                  <dt className="inline text-ink-mute">Flat chest: </dt>
-                  <dd className="inline font-semibold text-ink">
-                    {formatMeasurement(g.flat_chest_cm, "cm", unit)}
-                  </dd>
-                  <span className="ml-1 text-xs text-ink-mute">
-                    ({formatMeasurement(g.chest_circumference_cm, "cm", unit)} circ)
-                  </span>
-                </div>
-                {g.shoulder_cm !== null && (
-                  <div>
-                    <dt className="inline text-ink-mute">Shoulder: </dt>
-                    <dd className="inline font-medium text-ink">{formatMeasurement(g.shoulder_cm, "cm", unit)}</dd>
-                  </div>
-                )}
-                {g.length_cm !== null && (
-                  <div>
-                    <dt className="inline text-ink-mute">Length: </dt>
-                    <dd className="inline font-medium text-ink">{formatMeasurement(g.length_cm, "cm", unit)}</dd>
-                  </div>
-                )}
-              </dl>
-
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => startCompare(g)}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-brand underline underline-offset-4 hover:text-brand-deep"
+        <section className="relative pt-4" aria-label="Saved garments on hanging labels">
+          {/* Thin hanger rail line */}
+          <div aria-hidden className="h-1 w-full rounded-full bg-ink" />
+          <div className="grid gap-6 pt-1 sm:grid-cols-2">
+            {garments.data.map((g) => (
+              <article key={g.id} className="group flex flex-col items-center">
+                {/* Hanging cord */}
+                <div aria-hidden className="h-6 w-px bg-ink" />
+                <div
+                  className="relative w-full space-y-3 border border-paper-line bg-white px-5 pb-5 pt-7 motion-safe:origin-top motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-[0.8deg]"
+                  style={{ clipPath: "polygon(10% 0%, 90% 0%, 100% 10%, 100% 100%, 0% 100%, 0% 10%)" }}
                 >
-                  <Ruler className="h-4 w-4" aria-hidden /> Compare with verified brands
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-            </article>
-          ))}
+                  {/* Eyelet hole */}
+                  <span aria-hidden className="absolute left-1/2 top-2.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-ink bg-paper" />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-mute">
+                        {g.category.name}{g.brand_name ? ` · ${g.brand_name}` : ""}{g.size_label ? ` · ${g.size_label}` : ""}
+                      </p>
+                      <h2 className="mt-0.5 font-display text-lg font-bold text-ink">{g.name}</h2>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button variant="ghost" aria-label={`Edit ${g.name}`} onClick={() => startEdit(g)}>
+                        <Pencil className="h-4 w-4" aria-hidden />
+                      </Button>
+                      <Button variant="ghost" aria-label={`Delete ${g.name}`} onClick={() => setDeleting(g)}>
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <dl className="stitch flex flex-wrap gap-x-5 gap-y-1 pt-3 text-sm tabular-nums text-ink-soft">
+                    <div>
+                      <dt className="inline text-ink-mute">Flat chest: </dt>
+                      <dd className="inline font-semibold text-ink">
+                        {formatMeasurement(g.flat_chest_cm, "cm", unit)}
+                      </dd>
+                    </div>
+                    {g.shoulder_cm !== null && (
+                      <div>
+                        <dt className="inline text-ink-mute">Shoulder: </dt>
+                        <dd className="inline font-medium text-ink">{formatMeasurement(g.shoulder_cm, "cm", unit)}</dd>
+                      </div>
+                    )}
+                    {g.length_cm !== null && (
+                      <div>
+                        <dt className="inline text-ink-mute">Length: </dt>
+                        <dd className="inline font-medium text-ink">{formatMeasurement(g.length_cm, "cm", unit)}</dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => startCompare(g)}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-brand underline underline-offset-4 hover:text-brand-deep"
+                    >
+                      <Ruler className="h-4 w-4" aria-hidden /> Compare with verified brands
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 
       {/* Fixed bottom primary action on mobile */}
-      <div className="fixed inset-x-0 bottom-[57px] z-20 border-t border-paper-line bg-white px-4 py-3 lg:bottom-0 lg:left-[264px]">
+      <div className="fixed inset-x-0 bottom-[57px] z-20 border-t border-paper-line bg-white px-4 py-3 lg:bottom-0">
         <div className="mx-auto max-w-2xl">
           <Button
             className="w-full py-3 text-base font-bold"
@@ -457,15 +466,41 @@ function GarmentWizard({
             </p>
           </div>
           <Field label={`Flat chest (${unit})`}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              className="py-3 text-lg font-semibold tabular-nums"
-              placeholder={unit === "in" ? "20.5" : "52.0"}
-              value={flatChest}
-              onChange={(e) => { setFlatChest(e.target.value); setStepError(null); }}
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Decrease flat chest by 0.5"
+                onClick={() => {
+                  const base = Number(flatChest) || (unit === "in" ? 20.5 : 52);
+                  setFlatChest(String(Number(Math.max(1, base - 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                −
+              </button>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                className="py-3 text-center text-lg font-semibold tabular-nums"
+                placeholder={unit === "in" ? "20.5" : "52.0"}
+                value={flatChest}
+                onChange={(e) => { setFlatChest(e.target.value); setStepError(null); }}
+              />
+              <button
+                type="button"
+                aria-label="Increase flat chest by 0.5"
+                onClick={() => {
+                  const base = Number(flatChest) || (unit === "in" ? 20.5 : 52);
+                  setFlatChest(String(Number((base + 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                +
+              </button>
+            </div>
           </Field>
           {parsedChestCm !== null && (
             <p className="rounded-lg border border-paper-line bg-brand-soft px-3.5 py-2.5 text-sm font-medium text-brand">
@@ -489,15 +524,41 @@ function GarmentWizard({
             </p>
           </div>
           <Field label={`Shoulder (${unit})`} hint="Leave blank to skip">
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              className="py-3 text-lg font-semibold tabular-nums"
-              placeholder={unit === "in" ? "17.7" : "45.0"}
-              value={shoulder}
-              onChange={(e) => { setShoulder(e.target.value); setStepError(null); }}
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Decrease shoulder by 0.5"
+                onClick={() => {
+                  const base = Number(shoulder) || (unit === "in" ? 17.5 : 45);
+                  setShoulder(String(Number(Math.max(1, base - 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                −
+              </button>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                className="py-3 text-center text-lg font-semibold tabular-nums"
+                placeholder={unit === "in" ? "17.7" : "45.0"}
+                value={shoulder}
+                onChange={(e) => { setShoulder(e.target.value); setStepError(null); }}
+              />
+              <button
+                type="button"
+                aria-label="Increase shoulder by 0.5"
+                onClick={() => {
+                  const base = Number(shoulder) || (unit === "in" ? 17.5 : 45);
+                  setShoulder(String(Number((base + 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                +
+              </button>
+            </div>
           </Field>
         </section>
       )}
@@ -515,15 +576,41 @@ function GarmentWizard({
             </p>
           </div>
           <Field label={`Length (${unit})`} hint="Leave blank to skip">
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              className="py-3 text-lg font-semibold tabular-nums"
-              placeholder={unit === "in" ? "28.7" : "73.0"}
-              value={length}
-              onChange={(e) => { setLength(e.target.value); setStepError(null); }}
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Decrease length by 0.5"
+                onClick={() => {
+                  const base = Number(length) || (unit === "in" ? 28.5 : 73);
+                  setLength(String(Number(Math.max(1, base - 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                −
+              </button>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                className="py-3 text-center text-lg font-semibold tabular-nums"
+                placeholder={unit === "in" ? "28.7" : "73.0"}
+                value={length}
+                onChange={(e) => { setLength(e.target.value); setStepError(null); }}
+              />
+              <button
+                type="button"
+                aria-label="Increase length by 0.5"
+                onClick={() => {
+                  const base = Number(length) || (unit === "in" ? 28.5 : 73);
+                  setLength(String(Number((base + 0.5).toFixed(1))));
+                  setStepError(null);
+                }}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-paper-line bg-white text-xl font-bold text-ink hover:border-brand"
+              >
+                +
+              </button>
+            </div>
           </Field>
           <Field label="Notes (optional)">
             <Textarea maxLength={1000} placeholder="Slightly boxy fit, shrunk once…" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -537,7 +624,7 @@ function GarmentWizard({
           "border-t border-paper-line bg-white px-4 py-3",
           keyboardOpen
             ? "static mt-4 rounded-xl border"
-            : "fixed inset-x-0 bottom-[57px] z-20 lg:bottom-0 lg:left-[264px]",
+            : "fixed inset-x-0 bottom-[57px] z-20 lg:bottom-0",
         )}
       >
         <div className="mx-auto flex max-w-xl items-center gap-3">
@@ -640,7 +727,7 @@ function GarmentResults({
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-[57px] z-20 border-t border-paper-line bg-white px-4 py-3 lg:bottom-0 lg:left-[264px]">
+      <div className="fixed inset-x-0 bottom-[57px] z-20 border-t border-paper-line bg-white px-4 py-3 lg:bottom-0">
         <div className="mx-auto max-w-2xl">
           <Button variant="secondary" className="w-full py-3 font-bold" onClick={onMeasureAnother}>
             <Plus className="h-4 w-4" aria-hidden /> Measure another shirt
