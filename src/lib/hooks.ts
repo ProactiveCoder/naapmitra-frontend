@@ -4,8 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Brand, BrandInput, BrandSizeMatrixResponse, Category, CategoryKind, ChartGender, ChartRowIn, ChartSource, ChartStatus,
-  Dimension, DimensionMode, EaseRules, FitPassport, Measurement, MeasurementBasis, MeasurementValues, Profile, ProfileInput,
-  ProfileMeasurementExport, RecommendationResponse, SizeChart, SizeChartCreate, SizeChartRevision, SizeChartTestRequest,
+  Dimension, DimensionMode, EaseRules, FitPassport, GarmentCompareResponse, GarmentMatchFeedback,
+  Measurement, MeasurementBasis, MeasurementValues, Profile, ProfileInput,
+  ProfileMeasurementExport, RecommendationResponse, SavedGarment, SavedGarmentInput,
+  SizeChart, SizeChartCreate, SizeChartRevision, SizeChartTestRequest,
   SizeChartTestResponse, StyleInspiration, StyleInspirationInput, StyleMatchRequest, StyleMatchResponse,
   User, Product, ProductInput, WishlistItem,
   ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
@@ -254,6 +256,52 @@ export function useStyleMatch() {
 export function useDeleteMyAccount() {
   return useMutation({
     mutationFn: () => api("/auth/me", { method: "DELETE" }),
+  });
+}
+
+// ---------- Fits Like My Shirt ----------
+export const useSavedGarments = (categoryId?: number) =>
+  useQuery({
+    queryKey: ["garments", categoryId],
+    queryFn: () => api<SavedGarment[]>("/garments", { query: { category_id: categoryId } }),
+  });
+
+export function useSaveGarment(id?: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SavedGarmentInput) =>
+      id
+        ? api<SavedGarment>(`/garments/${id}`, { method: "PATCH", body: data })
+        : api<SavedGarment>("/garments", { method: "POST", body: data }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["garments"] }),
+  });
+}
+
+export function useDeleteGarment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/garments/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["garments"] }),
+  });
+}
+
+export function useCompareGarment(garmentId: number) {
+  return useMutation({
+    mutationFn: (data: { brand_id?: number; chart_id?: number } = {}) =>
+      api<GarmentCompareResponse>(`/garments/${garmentId}/compare`, { method: "POST", body: data }),
+  });
+}
+
+export function useSaveGarmentFeedback(garmentId: number) {
+  return useMutation({
+    mutationFn: (data: {
+      chart_id: number;
+      chart_revision: number;
+      recommended_size: string;
+      has_tried: true;
+      fit: FitRating;
+      comment?: string | null;
+    }) => api<GarmentMatchFeedback>(`/garments/${garmentId}/feedback`, { method: "POST", body: data }),
   });
 }
 

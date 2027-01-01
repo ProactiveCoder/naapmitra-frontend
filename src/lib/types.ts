@@ -52,7 +52,7 @@ export interface SizeChartTestResponse {
 }
 export type Dimension =
   | "height" | "chest" | "waist" | "hip" | "shoulder"
-  | "sleeve" | "inseam" | "neck" | "thigh" | "foot_length";
+  | "sleeve" | "inseam" | "neck" | "thigh" | "foot_length" | "length";
 
 export interface User {
   id: number;
@@ -255,6 +255,90 @@ export interface PublicCatalogSummary {
   verified_charts: number;
   categories: number;
   published_products: number;
+}
+
+// ---------- Fits Like My Shirt ----------
+export interface SavedGarment {
+  id: number;
+  profile_id: number | null;
+  category: { id: number; name: string; slug: string; kind: CategoryKind };
+  name: string;
+  brand_name: string | null;
+  size_label: string | null;
+  flat_chest_cm: number;
+  chest_circumference_cm: number;
+  shoulder_cm: number | null;
+  length_cm: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface SavedGarmentInput {
+  profile_id?: number | null;
+  category_id: number;
+  name: string;
+  brand_name?: string | null;
+  size_label?: string | null;
+  flat_chest_cm: number;
+  shoulder_cm?: number | null;
+  length_cm?: number | null;
+  notes?: string | null;
+}
+export type GarmentDiffStatus =
+  | "exact_match"
+  | "within_tolerance"
+  | "wider_or_longer"
+  | "narrower_or_shorter";
+export interface GarmentDimensionComparison {
+  dimension: "chest" | "shoulder" | "length";
+  your_shirt_cm: number;
+  your_shirt_raw_cm: number;
+  chart_range_cm: Range;
+  chart_raw_range_cm: Range;
+  chart_input_mode: DimensionMode;
+  status: GarmentDiffStatus;
+  signed_diff_cm: number;
+  abs_gap_cm: number;
+  within_tolerance: boolean;
+  message: string;
+}
+export interface GarmentMatchFeedback {
+  id: number;
+  garment_id: number;
+  chart_id: number;
+  chart_revision: number;
+  recommended_size: string;
+  fit: FitRating;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface GarmentChartMatch {
+  brand: { id: number; name: string; slug: string };
+  chart_id: number;
+  chart_revision: number;
+  gender: string;
+  fit_label: string;
+  recommended_size: string;
+  confidence: number;
+  confidence_label: "high" | "medium" | "low";
+  compared_dimensions: string[];
+  missing_from_chart: string[];
+  missing_from_garment: string[];
+  tolerance_cm: number;
+  summary: string;
+  chest_only_note: string | null;
+  dimensions: GarmentDimensionComparison[];
+  runner_up: { size: string; summary: string; differences: string[] } | null;
+  existing_feedback: GarmentMatchFeedback | null;
+}
+export interface GarmentCompareResponse {
+  garment_id: number;
+  garment_name: string;
+  category: { id: number; name: string; slug: string; kind: CategoryKind };
+  tolerance_cm: number;
+  matches: GarmentChartMatch[];
+  skipped_charts: Array<{ brand: string; chart_id: string; reason: string }>;
 }
 
 export interface ProductVariant {
