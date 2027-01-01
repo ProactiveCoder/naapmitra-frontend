@@ -7,11 +7,13 @@ import { ApiError } from "@/lib/api";
 
 // ---------- Button ----------
 type Variant = "primary" | "secondary" | "ghost" | "danger";
+// Tape yellow (#F4C430) is reserved strictly for the measuring tape itself.
+// Primary actions use Indigo (#22306B) with crisp white text (WCAG AAA).
 const variants: Record<Variant, string> = {
-  primary: "bg-tape text-ink hover:bg-tape-deep font-semibold",
+  primary: "bg-brand text-white hover:bg-brand-deep font-semibold",
   secondary: "bg-white text-ink border border-paper-line hover:bg-paper font-medium",
   ghost: "text-ink-soft hover:bg-paper-line/60 font-medium",
-  danger: "bg-danger text-white hover:bg-red-800 font-semibold",
+  danger: "bg-danger text-white hover:bg-red-900 font-semibold",
 };
 
 export function Button({
@@ -83,10 +85,10 @@ export function PageHeader({
 }
 
 const tones = {
-  neutral: "bg-paper-line/70 text-ink-soft",
-  good: "bg-verified-wash text-verified",
-  warn: "bg-tape-wash text-[#7a5c00]",
-  bad: "bg-danger-wash text-danger",
+  neutral: "bg-paper-line/70 text-ink-soft border border-paper-line",
+  good: "bg-verified-wash text-verified border border-verified/25",
+  warn: "bg-brand-soft text-brand border border-brand/20",
+  bad: "bg-danger-wash text-danger border border-danger/25",
 } as const;
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) {
   return <span className={clsx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;

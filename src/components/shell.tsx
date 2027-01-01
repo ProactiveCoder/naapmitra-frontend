@@ -2,140 +2,306 @@
 
 import clsx from "clsx";
 import {
-  Bell, Bookmark, ChevronDown, ClipboardList, FileSpreadsheet, Layers, LayoutDashboard, LogOut,
-  Menu, Package, Ruler, Settings, ShoppingBag, Store, Table2, Users, X,
+  Bell, Bookmark, ChevronDown, ClipboardList, FileSpreadsheet, Layers, LayoutDashboard,
+  LogOut, Package, Ruler, Settings, ShoppingBag, Store, Table2, Users,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { logout } from "@/lib/api";
 import type { User } from "@/lib/types";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+type NavItem = { href: string; label: string; shortLabel?: string; icon: LucideIcon; exact?: boolean };
 
-const userNav: NavItem[] = [
-  { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/fits-like-my-shirt", label: "Fits like my shirt", icon: Ruler },
+// Shopper: focused 5-item consumer product top navigation
+const shopperTopNav: NavItem[] = [
+  { href: "/dashboard", label: "Home", shortLabel: "Home", icon: LayoutDashboard, exact: true },
+  { href: "/recommend", label: "Find size", shortLabel: "Size", icon: Layers },
+  { href: "/fits-like-my-shirt", label: "My shirt", shortLabel: "Shirt", icon: Ruler },
+  { href: "/products", label: "Shop", shortLabel: "Shop", icon: ShoppingBag },
+  { href: "/style-inspirations", label: "Style", shortLabel: "Style", icon: Bookmark },
+];
+
+// Secondary shopper destinations inside the Account menu
+const shopperAccountMenu: NavItem[] = [
   { href: "/profiles", label: "Fit Passports", icon: Users },
-  { href: "/recommend", label: "Find my size", icon: Layers },
-  { href: "/style-inspirations", label: "Style Studio", icon: Bookmark },
-  { href: "/products", label: "Discover products", icon: ShoppingBag },
-  { href: "/wishlist", label: "Wishlist", icon: Layers },
+  { href: "/wishlist", label: "Wishlist", icon: Bookmark },
   { href: "/purchases", label: "Purchase reports", icon: ClipboardList },
-  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/my-products", label: "My products", icon: Package },
   { href: "/settings", label: "Account settings", icon: Settings },
 ];
+
+// Admin: dense desktop-first workspace sidebar
 const adminNav: NavItem[] = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/admin", label: "Work queue", icon: LayoutDashboard, exact: true },
+  { href: "/admin/size-charts", label: "Size charts", icon: Table2 },
+  { href: "/admin/size-charts/import", label: "Import CSV", icon: FileSpreadsheet },
+  { href: "/admin/chart-quality", label: "Chart quality", icon: Layers },
   { href: "/admin/products/review", label: "Product review", icon: Package },
   { href: "/admin/brands", label: "Brands", icon: Store },
   { href: "/admin/categories", label: "Categories", icon: Layers },
-  { href: "/admin/size-charts", label: "Size charts", icon: Table2 },
-  { href: "/admin/chart-quality", label: "Chart quality", icon: Table2 },
-  { href: "/admin/size-charts/import", label: "Import chart CSV", icon: FileSpreadsheet },
   { href: "/admin/users", label: "User access", icon: Users },
   { href: "/admin/audit", label: "Audit log", icon: ClipboardList },
-  { href: "/products", label: "Discover products", icon: ShoppingBag },
-  { href: "/notifications", label: "Notifications", icon: Bell },
+  { href: "/products", label: "Browse catalog", icon: ShoppingBag },
   { href: "/settings", label: "Account settings", icon: Settings },
 ];
 
-export function Shell({ user, children }: { user: User; children: React.ReactNode }) {
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const isAdmin = user.role === "admin";
-  const nav = isAdmin ? adminNav : userNav;
-  const current = [...userNav, ...adminNav].find((item) =>
-    item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"),
-  );
+function isActivePath(pathname: string, item: NavItem) {
+  return item.exact
+    ? pathname === item.href
+    : pathname === item.href || pathname.startsWith(item.href + "/");
+}
 
-  const navLink = (item: NavItem, compact = false) => {
-    const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
-    return (
-      <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
-        className={clsx("group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-          active ? "bg-white text-ink shadow-sm" : "text-white/75 hover:bg-white/10 hover:text-white",
-          compact && "justify-center px-2")}>
-        <item.icon className={clsx("h-[18px] w-[18px] shrink-0", active ? "text-brand" : "text-white/55 group-hover:text-white")} />
-        <span>{item.label}</span>
-        {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-tape-deep" />}
-      </Link>
-    );
-  };
+export function Shell({ user, children }: { user: User; children: React.ReactNode }) {
+  if (user.role === "admin") {
+    return <AdminShell user={user}>{children}</AdminShell>;
+  }
+  return <ShopperShell user={user}>{children}</ShopperShell>;
+}
+
+function ShopperShell({ user, children }: { user: User; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, []);
+
+  const initial = (user.name || user.email).slice(0, 1).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
-      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-brand px-4 py-3 text-white lg:hidden">
-        <Link href={isAdmin ? "/admin" : "/dashboard"} className="font-display text-xl font-bold tracking-tight">
-          naapmitra<span className="text-tape">.</span>
-        </Link>
-        <button onClick={() => setOpen(!open)} aria-label={open ? "Close navigation" : "Open navigation"} className="rounded-lg p-2 hover:bg-white/10">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      <aside className={clsx("z-40 flex-col bg-brand text-white lg:sticky lg:top-0 lg:flex lg:h-screen",
-        "lg:overflow-y-auto", open ? "fixed inset-x-0 top-[57px] bottom-0 flex" : "hidden")}>
-        <div className="px-6 pb-5 pt-7">
-          <Link href={isAdmin ? "/admin" : "/dashboard"} className="font-display text-[25px] font-bold tracking-tight">
-            naapmitra<span className="text-tape">.</span>
+    <div className="min-h-screen bg-paper">
+      {/* Clean full-width consumer product top bar */}
+      <header className="sticky top-0 z-40 border-b border-paper-line bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/dashboard"
+            className="flex shrink-0 items-center gap-2 font-display text-xl font-bold tracking-tight text-brand"
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-white">
+              <Ruler className="h-4 w-4" aria-hidden />
+            </span>
+            <span>naapmitra.</span>
           </Link>
-          <p className="mt-1 text-[11px] font-medium uppercase tracking-[.19em] text-white/60">
-            {isAdmin ? "Administration" : "Fit & Styling Studio"}
+
+          {/* Desktop primary product navigation */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
+            {shopperTopNav.map((item) => {
+              const active = isActivePath(pathname, item);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={clsx(
+                    "relative rounded-lg px-3.5 py-2 text-sm font-semibold motion-safe:transition-colors",
+                    active ? "bg-brand-soft text-brand" : "text-ink-soft hover:bg-paper hover:text-ink",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right utility icons + Account dropdown */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/wishlist"
+              aria-label="Wishlist"
+              className="hidden h-9 w-9 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-ink sm:grid"
+            >
+              <Bookmark className="h-[18px] w-[18px]" aria-hidden />
+            </Link>
+            <Link
+              href="/notifications"
+              aria-label="Notifications"
+              className="grid h-9 w-9 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-ink"
+            >
+              <Bell className="h-[18px] w-[18px]" aria-hidden />
+            </Link>
+
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-2 rounded-full border border-paper-line bg-white py-1 pl-1 pr-2.5 text-sm font-semibold text-ink hover:border-brand"
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-bold text-white">
+                  {initial}
+                </span>
+                <span className="hidden max-w-[110px] truncate sm:inline">
+                  {user.name?.split(" ")[0] || "Account"}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 text-ink-mute" aria-hidden />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 overflow-hidden rounded-xl border border-paper-line bg-white py-1.5"
+                >
+                  <div className="border-b border-paper-line px-4 py-2.5">
+                    <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+                    <p className="truncate text-xs text-ink-mute">{user.email}</p>
+                  </div>
+                  <div className="py-1">
+                    {shopperAccountMenu.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink-soft hover:bg-paper hover:text-ink"
+                      >
+                        <item.icon className="h-4 w-4 text-ink-mute" aria-hidden />
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="border-t border-paper-line pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        logout();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm font-medium text-danger hover:bg-danger-wash/50"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden />
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Spacious full-width product content area */}
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        {children}
+      </main>
+
+      {/* Minimal footer */}
+      <footer className="hidden border-t border-paper-line bg-white lg:block">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-8 py-5 text-xs text-ink-mute">
+          <span>NaapMitra · Know your size before you buy.</span>
+          <div className="flex items-center gap-5">
+            <Link href="/for-brands" className="hover:text-brand">For brands</Link>
+            <Link href="/privacy" className="hover:text-brand">Privacy</Link>
+            <Link href="/terms" className="hover:text-brand">Terms</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile bottom 5-tab bar */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-paper-line bg-white px-1 py-1.5 lg:hidden"
+        aria-label="Mobile navigation"
+      >
+        {shopperTopNav.map((item) => {
+          const active = isActivePath(pathname, item);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={clsx(
+                "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold",
+                active ? "text-brand" : "text-ink-mute",
+              )}
+            >
+              <item.icon className="h-[18px] w-[18px]" aria-hidden />
+              <span>{item.shortLabel ?? item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function AdminShell({ user, children }: { user: User; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const current = adminNav.find((item) => isActivePath(pathname, item));
+
+  return (
+    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="flex flex-col bg-brand text-white lg:sticky lg:top-0 lg:h-screen">
+        <div className="shrink-0 px-5 pb-4 pt-6">
+          <Link href="/admin" className="font-display text-2xl font-bold tracking-tight">
+            naapmitra.
+          </Link>
+          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[.16em] text-white/60">
+            Admin console
           </p>
-          <div className="ruler mt-4 text-tape/60" aria-hidden />
         </div>
 
-        <nav className="flex-1 space-y-1 px-4" aria-label="Main navigation">
-          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-white/45">
-            {isAdmin ? "Workspace" : "Your space"}
-          </p>
-          {nav.map((item) => navLink(item))}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Admin navigation">
+          {adminNav.map((item) => {
+            const active = isActivePath(pathname, item);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={clsx(
+                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium motion-safe:transition-colors",
+                  active ? "bg-white text-ink" : "text-white/75 hover:bg-white/10 hover:text-white",
+                )}
+              >
+                <item.icon className={clsx("h-4 w-4 shrink-0", active ? "text-brand" : "text-white/55")} aria-hidden />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="m-4 rounded-2xl border border-white/10 bg-white/[.08] p-3">
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-tape text-sm font-bold text-ink">
-              {(user.name || user.email).slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
+        <div className="shrink-0 border-t border-white/10 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{user.name}</p>
               <p className="truncate text-[11px] text-white/60">{user.email}</p>
             </div>
-            <ChevronDown className="h-4 w-4 text-white/40" />
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
-            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/80">
-              {user.role}
-            </span>
-            <button onClick={logout} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-white/75 transition hover:bg-white/10 hover:text-white">
-              <LogOut className="h-3.5 w-3.5" /> Sign out
+            <button
+              type="button"
+              onClick={logout}
+              className="shrink-0 rounded-lg border border-white/20 px-2.5 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/10"
+            >
+              Sign out
             </button>
           </div>
         </div>
       </aside>
 
       <div className="min-w-0">
-        <header className="hidden h-[68px] items-center justify-between border-b border-paper-line bg-white/90 px-8 backdrop-blur lg:flex">
-          <div>
-            <p className="text-xs text-ink-mute">{isAdmin ? "Workspace / Administration" : "NaapMitra / Personal space"}</p>
-            <p className="mt-0.5 text-sm font-semibold text-ink">{current?.label ?? "NaapMitra"}</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link href="/for-brands" className="text-xs font-medium text-ink-mute hover:text-brand">For brands</Link>
-            <Link href="/settings" className="grid h-9 w-9 place-items-center rounded-full border border-paper-line bg-brand-soft text-sm font-semibold text-brand" title="Account settings">
-              {(user.name || user.email).slice(0, 1).toUpperCase()}
-            </Link>
-          </div>
+        <header className="hidden h-14 items-center justify-between border-b border-paper-line bg-white px-8 lg:flex">
+          <p className="text-sm font-semibold text-ink">{current?.label ?? "Administration"}</p>
+          <span className="text-xs font-medium text-ink-mute">Catalog &amp; chart operations</span>
         </header>
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 pb-24 sm:px-7 sm:py-8 lg:px-10 lg:py-9">
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-7 lg:px-8">
           {children}
         </main>
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-paper-line bg-white/95 px-2 py-2 backdrop-blur lg:hidden" aria-label="Mobile navigation">
-          {navLink(nav[0], true)}{navLink(nav[1], true)}{navLink(nav[2] ?? nav[0], true)}
-        </nav>
       </div>
     </div>
   );

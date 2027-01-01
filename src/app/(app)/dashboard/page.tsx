@@ -1,161 +1,347 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Bookmark, CheckCircle2, CircleUserRound, Layers, Ruler, ShoppingBag, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Bookmark, Layers, Plus, Ruler, Search, ShoppingBag, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { InteractiveFitPreview } from "@/components/interactive-fit-preview";
 import { ProfileFormModal } from "@/components/profile-form";
-import { Badge, Button, Card, EmptyState, ErrorNote, Spinner } from "@/components/ui";
-import { useMe, useProfiles } from "@/lib/hooks";
+import { useToast } from "@/components/providers";
+import { Badge, Button, ErrorNote, Input, Spinner } from "@/components/ui";
 import { cap } from "@/lib/format";
+import { useCategories, useMe, useProducts, useProfiles, useSavedGarments, useSaveWishlist } from "@/lib/hooks";
 
-const quickLinks = [
-  { title: "Fit Passports", description: "Manage cm/in measurements for yourself and family.", href: "/profiles", icon: Users, tag: "Measure once" },
-  { title: "Compare all brands", description: "Translate one profile across every verified brand chart.", href: "/recommend", icon: Layers, tag: "Size matrix" },
-  { title: "Style Studio", description: "Save looks and match catalog items to your size.", href: "/style-inspirations", icon: Bookmark, tag: "Look matching" },
-  { title: "Discover products", description: "Browse products, report purchases, and share fit ratings.", href: "/products", icon: ShoppingBag, tag: "Catalog" },
-];
-
+/**
+ * Consumer Product Home:
+ * - Full-width split hero with live interactive measuring-tape + fit preference + shirt fit map
+ * - Live search + category pills + 1-tap wishlist save on the real catalog shelf
+ * - Compact Fit Passports + Closet shelf
+ */
 export default function DashboardPage() {
+  const toast = useToast();
   const me = useMe();
   const profiles = useProfiles();
+  const garments = useSavedGarments();
+  const categories = useCategories();
+  const saveWishlist = useSaveWishlist();
+
   const [adding, setAdding] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
+  const [selectedCatId, setSelectedCatId] = useState<number | undefined>(undefined);
+
+  const products = useProducts({
+    q: searchQ.trim() || undefined,
+    category_id: selectedCatId,
+  });
+
   const firstName = me.data?.name?.split(" ")[0] || "there";
-  const profileCount = profiles.data?.length ?? 0;
+  const profileList = profiles.data ?? [];
+  const garmentList = garments.data ?? [];
+  const productList = useMemo(() => (products.data ?? []).slice(0, 8), [products.data]);
+  const defaultProfile = profileList.find((p) => p.is_default) ?? profileList[0];
+
+  function handleQuickWishlist(productId: number, name: string) {
+    if (!defaultProfile) {
+      toast("Create a profile first to save items to your wishlist.", "error");
+      return;
+    }
+    saveWishlist.mutate(
+      { productId, profileId: defaultProfile.id },
+      {
+        onSuccess: () => toast(`Saved “${name}” to wishlist.`),
+        onError: (err) => toast(err instanceof Error ? err.message : "Could not save item.", "error"),
+      },
+    );
+  }
 
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[.18em] text-brand">Your personal fit space</p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-[38px]">
-            Good to see you, {firstName}<span className="text-tape-deep">.</span>
+    <div className="space-y-12">
+      <ErrorNote error={me.error ?? profiles.error ?? garments.error} />
+
+      {/* 1. Full-width Consumer Product Split Hero */}
+      <section className="grid items-center gap-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-12">
+        <div className="space-y-5">
+          {defaultProfile && (
+            <Link
+              href={`/profiles/${defaultProfile.id}`}
+              className="inline-flex items-center gap-2 rounded-full border border-paper-line bg-white px-3 py-1 text-xs font-semibold text-ink motion-safe:transition-colors hover:border-brand"
+            >
+              <span className="h-2 w-2 rounded-full bg-verified" aria-hidden />
+              <span>{defaultProfile.label}</span>
+              <span className="text-ink-mute">· {cap(defaultProfile.fit_pref)} fit</span>
+            </Link>
+          )}
+          <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-ink sm:text-5xl">
+            Good to see you, {firstName}.
+            <br />
+            <span className="text-brand">Find your fit</span> in seconds.
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-ink-soft">
-            Know your size across brands and turn style inspiration into outfits that actually fit.
+          <p className="max-w-lg text-base leading-7 text-ink-soft">
+            Compare verified brand size charts side by side, match from a shirt you already own, or discover outfits paired with your exact size.
           </p>
-        </div>
-        <Link href="/recommend">
-          <Button className="h-11 rounded-xl px-5">
-            <Ruler className="h-4 w-4" aria-hidden /> Find my size <ArrowUpRight className="h-4 w-4" aria-hidden />
-          </Button>
-        </Link>
-      </section>
 
-      <section className="relative overflow-hidden rounded-2xl bg-brand p-6 text-white sm:p-9">
-        <div className="relative max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-tape">One profile · Every brand</p>
-          <h2 className="mt-2 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-[40px]">
-            Stop guessing between M and L.
-          </h2>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-white/80">
-            Compare verified brand size charts side by side, or jump into Style Studio to match saved fashion looks to catalog items in your size.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/recommend" className="inline-flex items-center gap-2 rounded-xl bg-tape px-5 py-2.5 text-sm font-bold text-ink transition hover:bg-tape-deep">
-              Compare brands <ArrowRight className="h-4 w-4" aria-hidden />
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Link href={defaultProfile ? `/recommend?profile=${defaultProfile.id}` : "/recommend"}>
+              <Button className="px-6 py-3 text-sm font-bold">
+                <Layers className="h-4 w-4" aria-hidden /> Compare all brands
+              </Button>
             </Link>
-            <Link href="/style-inspirations" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
-              Open Style Studio
+            <Link href="/fits-like-my-shirt">
+              <Button variant="secondary" className="px-6 py-3 text-sm font-semibold">
+                <Ruler className="h-4 w-4" aria-hidden /> Measure a shirt
+              </Button>
             </Link>
           </div>
         </div>
-        <div className="ruler mt-8 text-tape/50" aria-hidden />
+
+        {/* Live interactive Tailor's Table right on the home screen */}
+        <InteractiveFitPreview />
       </section>
 
-      <ErrorNote error={profiles.error ?? me.error} />
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Card className="flex items-center gap-4 p-4">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand"><CircleUserRound className="h-5 w-5" /></div>
-          <div>
-            <p className="text-xs text-ink-mute">Your Fit Passports</p>
-            <p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{profiles.isLoading ? "—" : profileCount}</p>
-          </div>
-        </Card>
-        <Card className="flex items-center gap-4 p-4">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-verified-wash text-verified"><CheckCircle2 className="h-5 w-5" /></div>
-          <div>
-            <p className="text-xs text-ink-mute">Profile status</p>
-            <p className="mt-0.5 text-sm font-semibold text-ink">{profileCount ? "Ready to translate sizes" : "Not set up yet"}</p>
-          </div>
-        </Card>
-        <Card className="flex items-center gap-4 p-4">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-tape-wash text-ink"><Ruler className="h-5 w-5" /></div>
-          <div>
-            <p className="text-xs text-ink-mute">Recommended next step</p>
-            <p className="mt-0.5 text-sm font-semibold text-ink">{profileCount ? "Compare all brands" : "Create your first profile"}</p>
-          </div>
-        </Card>
+      {/* 2. Compact horizontal product quick-action rail */}
+      <section className="grid gap-3 border-y border-paper-line py-5 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { href: "/recommend", title: "Find my size", sub: "Cross-brand matrix & fit map", icon: Layers },
+          { href: "/fits-like-my-shirt", title: "Fits like my shirt", sub: "Match from a favourite garment", icon: Ruler },
+          { href: "/style-inspirations", title: "Style Studio", sub: "Saved looks & outfit matches", icon: Bookmark },
+          { href: "/products", title: "Shop catalog", sub: "Verified products & fit reviews", icon: ShoppingBag },
+        ].map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="group flex items-center justify-between gap-3 rounded-xl border border-paper-line bg-white px-4 py-3.5 motion-safe:transition-all hover:-translate-y-0.5 hover:border-brand"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand motion-safe:transition-colors group-hover:bg-brand group-hover:text-white">
+                <item.icon className="h-4 w-4" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-ink">{item.title}</p>
+                <p className="truncate text-xs text-ink-mute">{item.sub}</p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-ink-mute motion-safe:transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden />
+          </Link>
+        ))}
       </section>
 
-      <section>
-        <div className="mb-4 flex items-end justify-between gap-3">
+      {/* 3. Live Searchable & Filterable Published Product Shelf */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.16em] text-brand">Your toolkit</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-ink">Everything for a better fit</h2>
+            <h2 className="font-display text-2xl font-bold tracking-tight text-ink">Browse the catalog</h2>
+            <p className="mt-1 text-sm text-ink-soft">Published items linked to verified brand size charts.</p>
           </div>
-          <Link href="/profiles" className="hidden items-center gap-1 text-sm font-semibold text-brand hover:underline sm:inline-flex">
-            View profiles <ArrowUpRight className="h-4 w-4" />
+          <Link href="/products" className="shrink-0 text-sm font-semibold text-brand hover:underline">
+            View all →
           </Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {quickLinks.map((item) => (
-            <Link key={item.title} href={item.href} className="group">
-              <Card className="h-full p-5 transition hover:border-brand hover:shadow-md">
-                <div className="flex items-start justify-between">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand">
-                    <item.icon className="h-5 w-5" />
+
+        {/* Interactive search + category pills */}
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="relative min-w-[220px] flex-1 sm:max-w-xs">
+            <span className="sr-only">Search catalog</span>
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-mute" aria-hidden />
+            <Input
+              placeholder="Search shirts, brands…"
+              className="pl-9"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+            <button
+              type="button"
+              onClick={() => setSelectedCatId(undefined)}
+              className={clsx(
+                "rounded-full border px-3 py-1.5 text-xs font-semibold motion-safe:transition-colors",
+                selectedCatId === undefined
+                  ? "border-brand bg-brand text-white"
+                  : "border-paper-line bg-white text-ink-soft hover:border-brand",
+              )}
+            >
+              All
+            </button>
+            {(categories.data ?? []).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCatId(cat.id === selectedCatId ? undefined : cat.id)}
+                className={clsx(
+                  "rounded-full border px-3 py-1.5 text-xs font-semibold motion-safe:transition-colors",
+                  selectedCatId === cat.id
+                    ? "border-brand bg-brand text-white"
+                    : "border-paper-line bg-white text-ink-soft hover:border-brand",
+                )}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ErrorNote error={products.error} />
+        {products.isLoading && <Spinner label="Loading catalog" />}
+        {products.data && productList.length === 0 && (
+          <div className="rounded-xl border border-dashed border-paper-line bg-white px-6 py-10 text-center">
+            <p className="text-sm font-medium text-ink">No matching published products found.</p>
+            {(searchQ || selectedCatId) ? (
+              <button
+                type="button"
+                onClick={() => { setSearchQ(""); setSelectedCatId(undefined); }}
+                className="mt-2 text-xs font-bold text-brand underline underline-offset-2"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <p className="mt-1 text-xs text-ink-mute">You can still compare verified brand charts anytime.</p>
+            )}
+          </div>
+        )}
+        {productList.length > 0 && (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {productList.map((product) => {
+              const sizes = product.variants.filter((v) => v.is_available).slice(0, 5);
+              return (
+                <div key={product.id} className="group relative space-y-2.5">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-paper-line bg-white">
+                    <Link href={`/products/${product.id}`} className="block h-full w-full">
+                      {product.image_url ? (
+                        <img
+                          src={product.image_url}
+                          alt={product.name}
+                          className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.04]"
+                        />
+                      ) : (
+                        <div className="grid h-full place-items-center bg-paper text-ink-mute">
+                          <ShoppingBag className="h-9 w-9" aria-hidden />
+                        </div>
+                      )}
+                    </Link>
+                    {/* Quick 1-tap save to wishlist */}
+                    <button
+                      type="button"
+                      onClick={() => handleQuickWishlist(product.id, product.name)}
+                      aria-label={`Save ${product.name} to wishlist`}
+                      className="absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full border border-paper-line bg-white text-ink-soft hover:border-brand hover:text-brand"
+                    >
+                      <Bookmark className="h-4 w-4" aria-hidden />
+                    </button>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-ink-mute transition group-hover:text-brand" />
+                  <Link href={`/products/${product.id}`} className="block space-y-1 px-0.5">
+                    <p className="text-xs font-medium uppercase tracking-wider text-ink-mute">
+                      {product.brand.name} · {product.category.name}
+                    </p>
+                    <h3 className="truncate font-display text-base font-bold text-ink group-hover:text-brand">
+                      {product.name}
+                    </h3>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {sizes.map((v) => (
+                        <span key={v.id} className="rounded border border-paper-line bg-white px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                          {v.size_label}
+                        </span>
+                      ))}
+                      {sizes.length === 0 && (
+                        <span className="text-[11px] text-danger">Unavailable</span>
+                      )}
+                    </div>
+                  </Link>
                 </div>
-                <p className="mt-5 text-[10px] font-bold uppercase tracking-[.14em] text-ink-mute">{item.tag}</p>
-                <h3 className="mt-1 font-display text-lg font-semibold text-ink">{item.title}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-ink-soft">{item.description}</p>
-              </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 4. Asymmetric Bottom Workspace: Fit Passports + Closet */}
+      <section className="grid gap-8 lg:grid-cols-[1.2fr_.8fr]">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold text-ink">Your Fit Passports</h2>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden /> Add profile
+            </button>
+          </div>
+          {profiles.isLoading && <Spinner label="Loading profiles" />}
+          {profiles.data && profileList.length === 0 && (
+            <div className="rounded-xl border border-dashed border-paper-line bg-white p-6 text-sm text-ink-mute">
+              No profiles yet. Create one for yourself or family members.
+            </div>
+          )}
+          {profileList.length > 0 && (
+            <ul className="divide-y divide-paper-line overflow-hidden rounded-xl border border-paper-line bg-white">
+              {profileList.map((profile) => (
+                <li key={profile.id}>
+                  <Link
+                    href={`/profiles/${profile.id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-paper"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">
+                        <Users className="h-4 w-4" aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-semibold text-ink">{profile.label}</p>
+                          {profile.is_default && <Badge tone="warn">Default</Badge>}
+                        </div>
+                        <p className="text-xs text-ink-mute">{cap(profile.gender)} · {cap(profile.fit_pref)} fit</p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-brand">Edit →</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold text-ink">Closet</h2>
+            <Link href="/fits-like-my-shirt" className="text-xs font-bold text-brand hover:underline">
+              Open →
             </Link>
-          ))}
+          </div>
+          {garments.isLoading && <Spinner label="Loading closet" />}
+          {garments.data && garmentList.length === 0 && (
+            <div className="rounded-xl border border-dashed border-paper-line bg-white p-6">
+              <p className="text-sm font-semibold text-ink">No saved shirts yet</p>
+              <p className="mt-1 text-xs leading-5 text-ink-mute">
+                Measure one well-fitting shirt flat to compare directly with verified garment charts.
+              </p>
+              <Link href="/fits-like-my-shirt" className="mt-3 inline-block">
+                <Button variant="secondary">Measure a shirt</Button>
+              </Link>
+            </div>
+          )}
+          {garmentList.length > 0 && (
+            <ul className="divide-y divide-paper-line overflow-hidden rounded-xl border border-paper-line bg-white">
+              {garmentList.slice(0, 4).map((g) => (
+                <li key={g.id}>
+                  <Link
+                    href="/fits-like-my-shirt"
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-paper"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-ink">{g.name}</p>
+                      <p className="text-xs tabular-nums text-ink-mute">
+                        {g.category.name} · Flat chest {g.flat_chest_cm} cm
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-ink-mute" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.16em] text-brand">Personal profiles</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-ink">Who are you shopping for?</h2>
-          </div>
-          <Button variant="secondary" onClick={() => setAdding(true)}><Users className="h-4 w-4" /> Add profile</Button>
-        </div>
-        {profiles.isLoading && <Spinner label="Loading your profiles" />}
-        {profiles.data && profiles.data.length === 0 && (
-          <EmptyState
-            title="Start with your first profile"
-            body="Add your measurements once, then translate them across supported brands."
-            action={<Button onClick={() => setAdding(true)}>Create my profile</Button>}
-          />
-        )}
-        {profiles.data && profiles.data.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {profiles.data.map((profile) => (
-              <Link key={profile.id} href={`/profiles/${profile.id}`}>
-                <Card className="group p-4 transition hover:border-brand hover:shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-11 w-11 place-items-center rounded-full bg-brand-soft font-display text-lg font-bold text-brand">
-                      {profile.label.slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate font-semibold text-ink">{profile.label}</p>
-                        {profile.is_default && <Badge tone="warn">Default</Badge>}
-                      </div>
-                      <p className="mt-1 text-xs text-ink-mute">{cap(profile.gender)} · {cap(profile.fit_pref)} fit</p>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 text-ink-mute group-hover:text-brand" />
-                  </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
       <ProfileFormModal open={adding} onClose={() => setAdding(false)} />
     </div>
   );
