@@ -34,6 +34,7 @@ export default function ProductDetailPage() {
   const [comment, setComment] = useState("");
   const [purchaseDate, setPurchaseDate] = useState("");
   const [purchaseReportId, setPurchaseReportId] = useState<number | null>(null);
+  const [hasTried, setHasTried] = useState(false);
   const availableSizes = useMemo(
     () => product.data?.variants.filter((variant) => variant.is_available) ?? [],
     [product.data],
@@ -110,6 +111,7 @@ export default function ProductDetailPage() {
         recommendation_event_id: eventId,
         recommendation_chart_id: eventId === null ? null : chartId,
         purchase_report_id: purchaseReportId ?? feedbackRecord?.purchase_report_id ?? null,
+        ...(feedbackRecord ? {} : { has_tried: true as const }),
         fit,
         comment: comment || null,
       });
@@ -195,9 +197,15 @@ export default function ProductDetailPage() {
 
           <Card className="space-y-4 p-5">
             <div><h2 className="font-display text-xl font-semibold">How did it fit?</h2><p className="mt-1 text-sm text-slate-500">Your feedback is self-reported and helps improve fit guidance.</p></div>
-            {profileOptions.length > 0 && <form onSubmit={handleFeedback} className="space-y-3">
+            {profileOptions.length > 0 && !feedbackRecord && !hasTried && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-paper-line bg-paper p-3">
+                <p className="text-sm font-medium text-ink">Have you tried this item?</p>
+                <Button type="button" variant="secondary" onClick={() => setHasTried(true)}>Yes, I tried it</Button>
+              </div>
+            )}
+            {profileOptions.length > 0 && (Boolean(feedbackRecord) || hasTried) && <form onSubmit={handleFeedback} className="space-y-3">
               <Field label="Purchased size"><Select required value={purchasedSize || feedbackRecord?.purchased_size || ""} onChange={(e) => choosePurchasedSize(e.target.value)}><option value="">Choose size</option>{item.variants.map((variant) => <option key={variant.id} value={variant.size_label}>{variant.size_label}</option>)}</Select></Field>
-              <Field label="How did it fit?"><Select value={fit} onChange={(e) => setFit(e.target.value as FitRating)}><option value="about_right">About right</option><option value="too_small">Too small</option><option value="too_large">Too large</option></Select></Field>
+              <Field label="How did it fit?"><Select value={fit} onChange={(e) => setFit(e.target.value as FitRating)}><option value="about_right">Right</option><option value="too_small">Too tight</option><option value="too_large">Too loose</option></Select></Field>
               <Field label="Comment (optional)"><Textarea maxLength={1000} value={comment || feedbackRecord?.comment || ""} onChange={(e) => setComment(e.target.value)} placeholder="Share any helpful fit details" /></Field>
               <Button type="submit" loading={saveFeedback.isPending} disabled={!selectedProfile || feedback.isLoading || Boolean(recommendation?.results.length && !selectedRecommendation)}>{feedbackRecord ? "Update feedback" : "Send feedback"}</Button>
               {feedbackRecord?.recommendation_event_id && <p className="text-xs text-slate-500">Linked to recommendation event {feedbackRecord.recommendation_event_id}.</p>}

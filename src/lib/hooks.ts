@@ -513,6 +513,7 @@ export function useSaveFeedback(productId: number, feedbackId?: number) {
       profile_id?: number; purchased_size?: string; recommended_size?: string | null;
       recommendation_event_id?: number | null; purchase_report_id?: number | null;
       recommendation_chart_id?: number | null;
+      has_tried?: true;
       fit?: FitRating; comment?: string | null;
     }) => feedbackId
       ? api<FitFeedback>(`/products/${productId}/feedback/${feedbackId}`, { method: "PATCH", body: data })
