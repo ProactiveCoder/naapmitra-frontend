@@ -16,8 +16,9 @@ type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean 
 
 const userNav: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
+  { href: "/fits-like-my-shirt", label: "Fits like my shirt", icon: Ruler },
   { href: "/profiles", label: "Fit Passports", icon: Users },
-  { href: "/recommend", label: "Find my size", icon: Ruler },
+  { href: "/recommend", label: "Find my size", icon: Layers },
   { href: "/style-inspirations", label: "Style Studio", icon: Bookmark },
   { href: "/products", label: "Discover products", icon: ShoppingBag },
   { href: "/wishlist", label: "Wishlist", icon: Layers },

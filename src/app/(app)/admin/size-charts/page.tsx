@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { BarChart3, FileSpreadsheet, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -12,7 +12,6 @@ import type { ChartGender, ChartStatus } from "@/lib/types";
 function ChartList() {
   const router = useRouter();
   const sp = useSearchParams();
-  // Filters live in the URL so a filtered list can be bookmarked or shared
   const brandId = sp.get("brand") ?? "";
   const categoryId = sp.get("category") ?? "";
   const gender = sp.get("gender") ?? "";
@@ -59,33 +58,53 @@ function ChartList() {
       {charts.data?.length === 0 && (
         <EmptyState
           title="No size charts match"
-          body="Change the filters, or add a new chart."
+          body="Change the filters, import a CSV, or add a new chart."
           action={<Link href="/admin/size-charts/new"><Button>Add size chart</Button></Link>}
         />
       )}
 
       {charts.data && charts.data.length > 0 && (
         <Card className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-paper text-left text-xs text-ink-soft">
               <tr>
-                <th className="px-4 py-2 font-medium">Chart</th><th className="px-4 py-2 font-medium">Fit</th>
-                <th className="px-4 py-2 font-medium">Sizes</th><th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium">Updated</th>
+                <th className="px-4 py-2.5 font-medium">Chart</th>
+                <th className="px-4 py-2.5 font-medium">Basis</th>
+                <th className="px-4 py-2.5 font-medium">Source</th>
+                <th className="px-4 py-2.5 font-medium">Version</th>
+                <th className="px-4 py-2.5 font-medium">Sizes</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium">Updated</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-paper-line">
               {charts.data.map((c) => (
                 <tr key={c.id} className="hover:bg-paper/60">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/size-charts/${c.id}`} className="font-medium underline-offset-2 hover:underline">
+                    <Link href={`/admin/size-charts/${c.id}`} className="font-semibold text-brand underline-offset-2 hover:underline">
                       {c.brand.name} · {c.category.name}
                     </Link>
-                    <p className="text-xs text-ink-mute">{cap(c.gender)}</p>
+                    <p className="text-xs text-ink-mute">{cap(c.gender)} · {cap(c.fit_label)} fit</p>
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">{cap(c.fit_label)}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone={c.measurement_basis === "garment" ? "warn" : "neutral"}>
+                      {c.measurement_basis === "garment" ? "Garment" : "Body"}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 text-ink-soft">{cap(c.source)}</td>
+                  <td className="px-4 py-3 tabular-nums text-ink-soft">
+                    v{c.revision}
+                    {c.has_unpublished_changes && c.draft_revision && (
+                      <span className="ml-1.5 text-xs font-medium text-brand">→ draft v{c.draft_revision}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 tabular-nums text-ink-soft">{c.rows.map((r) => r.size_label).join(", ")}</td>
-                  <td className="px-4 py-3"><Badge tone={c.status === "verified" ? "good" : "warn"}>{cap(c.status)}</Badge></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge tone={c.status === "verified" ? "good" : "warn"}>{cap(c.status)}</Badge>
+                      {c.has_unpublished_changes && <Badge tone="warn">Draft pending</Badge>}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-ink-soft">{fmtDate(c.updated_at)}</td>
                 </tr>
               ))}
@@ -101,9 +120,15 @@ export default function SizeChartsPage() {
   return (
     <>
       <PageHeader
-        title="Size charts"
-        description="Only verified charts are used for recommendations."
-        actions={<Link href="/admin/size-charts/new"><Button><Plus className="h-4 w-4" aria-hidden /> Add size chart</Button></Link>}
+        title="Size Chart Manager"
+        description="Manage body & garment charts, ease rules, source provenance, versions, testing, and rollback. Verified charts stay live while drafts are reviewed."
+        actions={
+          <>
+            <Link href="/admin/chart-quality"><Button variant="secondary"><BarChart3 className="h-4 w-4" aria-hidden /> Chart quality</Button></Link>
+            <Link href="/admin/size-charts/import"><Button variant="secondary"><FileSpreadsheet className="h-4 w-4" aria-hidden /> Import CSV</Button></Link>
+            <Link href="/admin/size-charts/new"><Button><Plus className="h-4 w-4" aria-hidden /> Add size chart</Button></Link>
+          </>
+        }
       />
       <Suspense fallback={<Spinner />}><ChartList /></Suspense>
     </>

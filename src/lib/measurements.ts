@@ -27,11 +27,12 @@ export const MEASUREMENT_FIELDS: MeasurementField[] = [
 export const DIMENSION_LABEL: Record<string, string> = {
   height: "Height", chest: "Chest", waist: "Waist", hip: "Hip", shoulder: "Shoulder",
   sleeve: "Sleeve", inseam: "Inseam", neck: "Neck", thigh: "Thigh", foot_length: "Foot length",
+  length: "Length",
 };
 
 /** Same table as the backend's ALLOWED_DIMENSIONS: what a chart may measure per category kind. */
 export const ALLOWED_DIMENSIONS: Record<CategoryKind, Dimension[]> = {
-  top: ["height", "chest", "waist", "hip", "shoulder", "sleeve", "neck"],
+  top: ["height", "chest", "waist", "hip", "shoulder", "sleeve", "neck", "length"],
   bottom: ["height", "waist", "hip", "inseam", "thigh"],
   footwear: ["foot_length"],
 };

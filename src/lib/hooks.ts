@@ -3,9 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
-  Brand, BrandInput, BrandSizeMatrixResponse, Category, CategoryKind, ChartGender, ChartRowIn, ChartStatus,
-  FitPassport, Measurement, MeasurementValues, Profile, ProfileInput, ProfileMeasurementExport, RecommendationResponse,
-  SizeChart, SizeChartCreate, StyleInspiration, StyleInspirationInput, StyleMatchRequest, StyleMatchResponse,
+  Brand, BrandInput, BrandSizeMatrixResponse, Category, CategoryKind, ChartGender, ChartRowIn, ChartSource, ChartStatus,
+  Dimension, DimensionMode, EaseRules, FitPassport, GarmentCompareResponse, GarmentMatchFeedback,
+  Measurement, MeasurementBasis, MeasurementValues, Profile, ProfileInput,
+  ProfileMeasurementExport, RecommendationResponse, SavedGarment, SavedGarmentInput,
+  SizeChart, SizeChartCreate, SizeChartRevision, SizeChartTestRequest,
+  SizeChartTestResponse, StyleInspiration, StyleInspirationInput, StyleMatchRequest, StyleMatchResponse,
   User, Product, ProductInput, WishlistItem,
   ProductRecommendation, PurchaseReport, PurchaseOutcomeInput, FitFeedback, FitRating, FeedbackOverview,
   AdminChartQualitySummary, AppNotification, Role, ProductUpdate, FitVersionSummary,
@@ -144,6 +147,12 @@ export const useSizeCharts = (filters: ChartFilters = {}) =>
 export const useSizeChart = (id: number) =>
   useQuery({ queryKey: ["size-chart", id], queryFn: () => api<SizeChart>(`/size-charts/${id}`) });
 
+export const useChartRevisions = (id: number) =>
+  useQuery({
+    queryKey: ["size-chart", id, "revisions"],
+    queryFn: () => api<SizeChartRevision[]>(`/size-charts/${id}/revisions`),
+  });
+
 export function useCreateChart() {
   const qc = useQueryClient();
   return useMutation({
@@ -152,17 +161,30 @@ export function useCreateChart() {
   });
 }
 
-/** Update details, replace rows, verify, or delete a chart. */
+/** Update details, guidance/ease, replace rows, verify, discard draft, rollback, test, or delete a chart. */
 export function useChartActions(id: number) {
   const qc = useQueryClient();
   const refresh = (chart?: SizeChart) => {
     if (chart) qc.setQueryData(["size-chart", id], chart);
     qc.invalidateQueries({ queryKey: ["size-charts"] });
+    qc.invalidateQueries({ queryKey: ["size-chart", id, "revisions"] });
   };
   return {
     update: useMutation({
-      mutationFn: (data: { fit_label?: string; notes?: string | null }) =>
-        api<SizeChart>(`/size-charts/${id}`, { method: "PATCH", body: data }),
+      mutationFn: (data: {
+        fit_label?: string;
+        source?: ChartSource;
+        source_url?: string | null;
+        notes?: string | null;
+      }) => api<SizeChart>(`/size-charts/${id}`, { method: "PATCH", body: data }),
+      onSuccess: refresh,
+    }),
+    updateGuidance: useMutation({
+      mutationFn: (data: {
+        measurement_basis: MeasurementBasis;
+        dimension_modes?: Partial<Record<Dimension, DimensionMode>> | null;
+        ease_rules?: EaseRules | null;
+      }) => api<SizeChart>(`/size-charts/${id}/guidance`, { method: "PUT", body: data }),
       onSuccess: refresh,
     }),
     replaceRows: useMutation({
@@ -173,6 +195,19 @@ export function useChartActions(id: number) {
     verify: useMutation({
       mutationFn: () => api<SizeChart>(`/size-charts/${id}/verify`, { method: "POST" }),
       onSuccess: refresh,
+    }),
+    discardDraft: useMutation({
+      mutationFn: () => api<SizeChart>(`/size-charts/${id}/discard-draft`, { method: "POST" }),
+      onSuccess: refresh,
+    }),
+    rollback: useMutation({
+      mutationFn: (revision: number) =>
+        api<SizeChart>(`/size-charts/${id}/revisions/${revision}/rollback`, { method: "POST" }),
+      onSuccess: refresh,
+    }),
+    testChart: useMutation({
+      mutationFn: (data: SizeChartTestRequest) =>
+        api<SizeChartTestResponse>(`/size-charts/${id}/test`, { method: "POST", body: data }),
     }),
     remove: useMutation({
       mutationFn: () => api(`/size-charts/${id}`, { method: "DELETE" }),
@@ -221,6 +256,52 @@ export function useStyleMatch() {
 export function useDeleteMyAccount() {
   return useMutation({
     mutationFn: () => api("/auth/me", { method: "DELETE" }),
+  });
+}
+
+// ---------- Fits Like My Shirt ----------
+export const useSavedGarments = (categoryId?: number) =>
+  useQuery({
+    queryKey: ["garments", categoryId],
+    queryFn: () => api<SavedGarment[]>("/garments", { query: { category_id: categoryId } }),
+  });
+
+export function useSaveGarment(id?: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SavedGarmentInput) =>
+      id
+        ? api<SavedGarment>(`/garments/${id}`, { method: "PATCH", body: data })
+        : api<SavedGarment>("/garments", { method: "POST", body: data }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["garments"] }),
+  });
+}
+
+export function useDeleteGarment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/garments/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["garments"] }),
+  });
+}
+
+export function useCompareGarment(garmentId: number) {
+  return useMutation({
+    mutationFn: (data: { brand_id?: number; chart_id?: number } = {}) =>
+      api<GarmentCompareResponse>(`/garments/${garmentId}/compare`, { method: "POST", body: data }),
+  });
+}
+
+export function useSaveGarmentFeedback(garmentId: number) {
+  return useMutation({
+    mutationFn: (data: {
+      chart_id: number;
+      chart_revision: number;
+      recommended_size: string;
+      has_tried: true;
+      fit: FitRating;
+      comment?: string | null;
+    }) => api<GarmentMatchFeedback>(`/garments/${garmentId}/feedback`, { method: "POST", body: data }),
   });
 }
 
